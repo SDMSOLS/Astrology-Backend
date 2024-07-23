@@ -2,7 +2,7 @@ const express = require('express')
 const mongoose = require('mongoose')
 const morgan = require('morgan')
 const router = express.Router();
-const bodyParser = require('body-Parser')
+const bodyParser = require('body-parser')
 let config = require("./server/helpers/config")();
 const fs = require("fs");
 const Sharp = require("sharp");
@@ -66,13 +66,14 @@ app.use('/images', (req, res, next) => {
        imagePath = "./default_image/noImage.png";
      }
      //get the variables from the url
-     const width = req.query.width ? parseInt(req.query.width) : 370;
+     const width = req.query.width ? parseInt(req.query.width) : 700;
      const height = req.query.height ? parseInt(req.query.height) : 500;
     //  const top = req.query.top ? parseInt(req.query.top):30;
-     const crop = req.query.crop ? req.query.crop : "cover";
+    //  const crop = req.query.crop ? req.query.crop : "contain";
+    const crop = req.query.crop ? req.query.crop : "cover";
      const quality = req.query.quality ? req.query.quality :100;
      const roundedCorners = Buffer.from(
-       '<svg><rect x="0" y="0" width="'+width+'" height="'+height+'" rx="15" ry="15"/></svg>'
+       '<svg><rect x="0" y="0" width="'+width+'" height="'+height+'"/></svg>'
      );
     
          //create the stream — so basically read the path

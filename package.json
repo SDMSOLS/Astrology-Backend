@@ -6,14 +6,21 @@
   "scripts": {
     "start": "nodemon server.js"
   },
-  "author": "Aarambha",
+  "author": "FoodTable",
   "license": "ISC",
   "dependencies": {
+    "@googlemaps/google-maps-services-js": "^3.3.41",
+    "axios": "^1.4.0",
     "body-parser": "^1.20.0",
     "cors": "^2.8.5",
     "dotenv": "^16.0.2",
     "express": "^4.18.1",
+    "generate-password": "^1.7.0",
+    "js-sha256": "^0.10.1",
+    "js-tokens": "^4.0.0",
+    "json2csv": "^6.0.0-alpha.2",
     "jsonwebtoken": "^8.5.1",
+    "kml-to-json-geo": "^1.0.3",
     "lodash": "^4.17.21",
     "mongoose": "^6.5.3",
     "mongoose-paginate": "^5.0.3",
@@ -22,13 +29,13 @@
     "node-cron": "^3.0.2",
     "nodemailer": "^6.7.8",
     "nodemon": "^2.0.19",
+    "otp-generator": "^4.0.1",
     "random-number": "^0.0.9",
     "random-number-generator": "^1.0.2",
     "randomstring": "^1.2.2",
-    "razorpay": "^2.8.3",
-    "save": "^2.5.0",
+    "save": "^2.9.0",
     "sharp": "^0.31.0",
-    "stripe": "^10.12.0-beta.1",
+    "string-strip-html": "^4.4.5",
     "underscore": "^1.13.6"
   }
 }

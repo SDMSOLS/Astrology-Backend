@@ -16,97 +16,328 @@ const maxSize = 300 * 1024 * 1024;
 var uploadImg = multer({ storage: storage, limits: { fileSize: maxSize } });
 var uploadImage = uploadImg.fields([
   { name: "uploadTexts", maxCount: 8 },
+  { name: "panDocUpload", maxCount: 8 },
+  { name: "bankPassbookUpload", maxCount: 8 },
   { name: "profilePicture", maxCount: 8 },
   { name: "uploadImages", maxCount: 8 },
-  { name: "uploadVideos", maxCount: 8 },
+  { name: "foodImage", maxCount: 1 },
+  { name: "restaurantImage", maxCount: 1 },
+  { name: "DocUpload", maxCount: 1 }
+
+
 ]);
 // admin services
 let admin = require("../../services/admin/admin.service");
-router.route("/adminLogin").post(admin.adminLogin);
-router.route("/forgotPassword").post(admin.forgotPassword);
-router.route("/getOtpTime").get(admin.getOtpTime);
-router.route("/verifyOtp").post(admin.verifyOtp);
-//RESET PASSWORD
-router.route("/resetPassword").post(admin.resetPassword);
-router.route("/medicine").get(admin.getMedicine);
-router.route("/saveNavBar").post(admin.saveNavBar);
-router.route("/navNameWithUrlUpdated").put(admin.navNameWithUrlUpdated);
-router
-  .route("/addContent")
-  .post(auth.authenticateAdmin, uploadImage, admin.addContent)
-  .put(auth.authenticateAdmin, uploadImage, admin.updateContent)
-  .delete(auth.authenticateAdmin, admin.deleteContent);
-router
-  .route("/permanetDeleteContent")
-  .delete(auth.authenticateAdmin, admin.permanetDeleteContent);
-router
-  .route("/getDeletedListContent")
-  .get(admin.getDeletedListContent)
+let content = require("../../services/admin/staticContent.service");
+
+//router for static content
 
 router
-  .route("/product")
-  .get(admin.getProduct)
-  .post(auth.authenticateAdmin, uploadImage, admin.addProduct)
-  .put(auth.authenticateAdmin, uploadImage, admin.updateProduct)
-  .delete(auth.authenticateAdmin, admin.deleteProduct);
-router
-  .route("/seller")
-  .get(admin.getSeller)
-  .post(auth.authenticateAdmin, uploadImage, admin.addSeller)
-/*   .put(auth.authenticateAdmin,uploadImage,admin.updateProduct)
-  .delete(auth.authenticateAdmin, admin.deleteProduct) */;
+  .route("/staticContent")
+  .get(content.getContent)
+  .put(content.updateContent);
 
 router
-  .route("/deleteStoryByIdOnImage")
-  .delete(uploadImage, admin.deleteStoryByIdOnImage);
+  .route("/content")
+  .get(content.content)
+  .put(content.updateContent);
 
-router
-  .route("/product-category")
-  .get(admin.getProductCategory)
-  .post(auth.authenticateAdmin, uploadImage, admin.addProductCategory)
-  .put(auth.authenticateAdmin, admin.updateProductCategory)
-  .delete(auth.authenticateAdmin, admin.deleteProductCategory);
-
-router
-  .route("/plant-rules")
-  .post(auth.authenticateAdmin, uploadImage, admin.addPlantRules)
-  .get(admin.getPlantRules)
-  .put(admin.updatePlantRules)
-  .delete(auth.authenticateAdmin, admin.deletePlantRules);
-router
-  .route("/ayurvedic-category")
-  .get(admin.getAyurvedicCategory)
-  .post(auth.authenticateAdmin, uploadImage, admin.addAyurvedicCategory)
-  .put(auth.authenticateAdmin, admin.updateAyurvedicCategory)
-  .delete(auth.authenticateAdmin, admin.deleteAyurvedicCategory);
-//router for coupon  of platform
-router
-  .route("/coupon")
-  .post(admin.addCoupon)
-  .get(admin.getCoupon)
-  .put(admin.updateCoupon);
-router
-  .route("/about_us")
-  .get(admin.getAbout)
-  .post(auth.authenticateAdmin, uploadImage, admin.addAbout)
-  .put(auth.authenticateAdmin, uploadImage, admin.updateAbout)
-  .delete(auth.authenticateAdmin, admin.deleteAbout);
 
 router.route("/country").get(admin.getCountry);
 router.route("/states").get(admin.state);
 router.route("/city").get(admin.city);
-router.route("/getSubcategory").get(admin.getSubcategory);
+router.route("/area").get(admin.area);
+
+router.route("/getFoodType").get(admin.getFoodType);
+
+
+router.route("/createVariantSave")
+  .post(uploadImage, admin.createVariantSave);
+
+router.route("/createNewAddOn")
+  .post(uploadImage, admin.createNewAddOn);
+
+router.route("/createNewAddonGroup")
+  .post(uploadImage, admin.createNewAddonGroup);
+
+
+router.route("/getAddonGroupData")
+  .post(uploadImage, admin.getAddonGroupData);
+
+router.route("/getAddonData")
+  .post(uploadImage, admin.getAddonData);
+
+router.route("/saveItemDetails")
+  .post(uploadImage, admin.saveItemDetailsNew);
+
+router.route("/updateItemDetails")
+  .put(uploadImage, admin.updateItemDetails);
+
+router.route("/getItemsList")
+  .post(uploadImage, admin.getItemsTestingList);
+
+router.route("/getItemsUserList")
+  .post(uploadImage, admin.getItemsList);
+
+// router.route("/getItemsList")
+//   .post(uploadImage, admin.getItemsListNew);
+
+router.route("/getItemsAvailableList")
+  .post(uploadImage, admin.getItemsAvailableList);
+
 router
-  .route("/sub-product-category")
-  .get(admin.getSubProductCategory)
-  .post(auth.authenticateAdmin, uploadImage, admin.addSubProductCategory)
-  .put(auth.authenticateAdmin, admin.updateSubProductCategory)
-  .delete(auth.authenticateAdmin, admin.deleteSubProductCategory);
+  .route("/categoryToggleChecked")
+  .post(uploadImage, admin.categoryToggleChecked);
+
+router
+  .route("/subCategoryToggleChanged")
+  .post(uploadImage, admin.subCategoryToggleChanged);
+
+router
+  .route("/itemListToggleChanged")
+  .post(uploadImage, admin.itemListToggleChanged);
+
+router.route("/itemListNameUpdated")
+  .put(uploadImage, admin.itemListNameUpdated);
+
+router.route("/categoryNameUpdated")
+  .put(uploadImage, admin.categoryNameUpdated);
+
+router.route("/subCategoryNameUpdated")
+  .put(uploadImage, admin.subCategoryNameUpdated);
+
+
+
+router.route("/faq")
+  .get(admin.getFaq)
+  .post(uploadImage, admin.addFaq)
+  .put(admin.updateFaq);
+
+router.route("/findFaq").get(admin.findFaq);
+
+//DELETE FAQ
+router.route("/faq/:id").delete(
+  // verifyAdmin.authenticateAdmin, 
+  admin.deleteFaq);
+
+router
+  .route("/getResturantRelatedProduct")
+  .post(uploadImage, admin.getResturantRelatedProduct);
+
+router
+  .route("/getItemListInCategoryId")
+  .get(uploadImage, admin.getItemListInCategoryId);
+
+router.route("/restaurantLogin").post(admin.restaurantLogin);
+
+router.route("/getResturantProfile")
+  .get(admin.getResturantProfile);
+
+router.route("/getFSSAIDetails")
+  .get(admin.getFSSAIDetails);
+
+router.route("/getOwnerAndLocationDetails")
+  .get(admin.getOwnerAndLocationDetails);
+
+
+router.route("/getGSTPANDetails")
+  .get(admin.getGSTPANDetails);
+
+router.route("/getBankDetails")
+  .get(admin.getBankDetails);
+
+
+
+router.route("/Recipes")
+  .get(uploadImage, admin.getRecipesDetails)
+  .post(uploadImage, admin.addRecipes)
+  .put(admin.updateRecipes);
+
+router.route("/Recipes/:id").delete(
+  // verifyAdmin.authenticateAdmin, 
+  admin.deleteRecipes);
+
+router.route("/coupon")
+  .post(uploadImage, admin.addCoupon);
+
+router.route("/forgotPassword")
+  .post(uploadImage, admin.forgotPassword);
+router.route("/getOtpTime").get(admin.getOtpTime);
+router.route("/verifyOtp").post(admin.verifyOtp);
+router.route("/resetPassword").post(admin.resetPassword);
+
+
+router.route("/findRecipes").get(admin.findRecipes);
+
+router.route("/FoodRule")
+  .post(uploadImage, admin.addFoodRule);
+
+router.route("/createRestaurantDetails")
+  .post(uploadImage, admin.createRestaurantDetails);
+
+router.route("/resturantUpdateProfile")
+  .put(uploadImage, admin.resturantUpdateProfile);
+
+
+
+router
+  .route("/getSubCategoryList")
+  .get(uploadImage, admin.getSubCategoryList);
+
+router
+  .route("/getItemCategoryList")
+  .get(uploadImage, admin.getItemCategoryList);
+
+router.route("/banner")
+  .get(uploadImage, admin.getBanner)
+  .post(uploadImage, admin.addBanner)
+  .put(uploadImage, admin.updateBanner);
+
+router.route("/findBanner").get(admin.findBanner);
+
+router.route("/banner/:id").delete(
+  // verifyAdmin.authenticateAdmin, 
+  admin.deleteBanner);
+
+router.route("/auditRestaurant")
+  .post(uploadImage, admin.auditRestaurant)
+
+
+router.route("/newRestaurantList").get(admin.newRestaurantList);
+
+router.route("/getOrderList").get(admin.getOrderList);
+
+router.route("/getPastOrder").get(admin.getPastOrder);
+
+router.route("/updateStatus")
+  .post(uploadImage, admin.updateStatus)
+
+router.route("/restaurantDetailsUpdate")
+  .put(uploadImage,admin.restaurantDetailsUpdate);
+
+  router.route("/fssaiDetailsUpdate")
+  .put(uploadImage,admin.fssaiDetailsUpdate);
+  
+  router.route("/ownerAndLocationDetailsUpdate")
+  .put(uploadImage,admin.ownerAndLocationDetailsUpdate);
+  
+
+  router.route("/GSTINPANDetailsUpdate")
+  .put(uploadImage,admin.GSTINPANDetailsUpdate);
+
+  router.route("/bankDetailsUpdate")
+  .put(uploadImage,admin.bankDetailsUpdate);
+  
+  router.route("/newRiderList").get(admin.newRiderList);
+
+  router.route("/auditRider")
+  .post(uploadImage, admin.auditRider);
+
+  router.route("/assignOrderToRider")
+  .put(uploadImage,admin.assignOrderToRider);
+  
+  router
+  .route("/getRiderDetailsById")
+  .get(uploadImage, admin.getRiderDetailsById)
+
+  router.route("/download-past-order-record").get(admin.downLoadPastOrderRecord);
+
+  router.route("/getRestaurantEarning").get(admin.getRestaurantEarning);
+
+
+
+  router.route("/serviceFee")
+  .get(admin.getServiceFee)
+  .post(uploadImage, admin.addServiceFee)
+  .put(admin.updateServiceFee);
+
+  router.route("/findServiceFee").get(admin.findServiceFee);
+
+
+  router.route("/category")
+   .get(admin.getCategory)
+  .post(uploadImage, admin.addCategory);
+  // .put(uploadImage, user.updateCategory);
+
+
+  router.route("/sub-category")
+  .get(admin.getSubCategory)
+  .post(uploadImage, admin.addSubCategory);
+  // .put(uploadImage, admin.updateSubCategory);
 
   router
-   .route("/carrier")
-   .get(admin.getCarrier)
-   .post(uploadImage, admin.addCarrier)
-   .put(auth.authenticateAdmin, uploadImage, admin.updateCarrier)
-   .delete(auth.authenticateAdmin, uploadImage, admin.deleteCarrier)
+  .route("/getItemDetails")
+  .post(uploadImage, admin.getItemDetails);
+
+  router
+  .route("/changePassword")
+  .post(uploadImage, admin.changePassword);
+ 
+  router.route("/getRestaurantApproveList").get(admin.getRestaurantApproveList);
+
+  router
+  .route("/getItemListForPerticularRestaurant")
+  .post(uploadImage, admin.getItemListForPerticularRestaurant);
+
+  router.route("/getSameLocationOrderFind")
+  .post(uploadImage, admin.getSameLocationOrderFind);
+  
+  router.route("/newBulkFoodList").get(admin.newBulkFoodList);
+
+
+  router.route("/advanceBookingUpdate")
+  .put(uploadImage, admin.advanceBookingUpdate);
+
+  router.route("/all-Order-History")
+  .post(uploadImage, admin.allOrderHistoryForDashBoard);
+
+  router.route("/all-restaurant-history")
+  .post(uploadImage, admin.restaurantDetailsForDashBoard);
+
+  router.route("/all-rider-history")
+  .post(uploadImage, admin.riderDetailsForDashBoard);
+
+  router.route("/couponApplicationRule")
+  .get(admin.getCouponApplicationList)
+  .post(uploadImage, admin.couponApplicationRule);
+
+  router.route("/couponValidation")
+  .get(admin.getCouponValidationList)
+    .post(uploadImage, admin.couponValidation);
+
+    router
+  .route("/getCouponValidationDetails")
+  .get(uploadImage, admin.getCouponValidationDetails)
+  .put(uploadImage, admin.updateCouponValidation);
+  
+  router
+  .route("/getCouponApplicationDetails")
+  .get(uploadImage, admin.getCouponApplicationDetails)
+  .put(uploadImage, admin.updateCouponApplication);
+
+  router.route("/couponCode")
+  .get(uploadImage, admin.getcouponCodeIdList)
+  .post(uploadImage, admin.addCouponCode);
+
+  
+  router.route("/addcouponGroup")
+  .post(uploadImage, admin.addcouponGroup)
+  
+
+  router.route("/sendEmail")
+  .post(uploadImage, admin.sendEmail)
+
+  router.route("/deliveryZone")
+  .get(uploadImage, admin.getAlldeliveryZone)
+  .post(uploadImage, admin.deliveryZone)
+  .put(uploadImage, admin.updateDeliveryZone);
+
+  router.route("/kmlToPolygons")
+  .post(uploadImage, admin.kmlToPolygons);
+
+  
+  
+  
+  
+
 module.exports = router;

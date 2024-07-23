@@ -1,263 +1,349 @@
 const db = require("../../dbConnection/dao");
 const sendResponse = require("../../helpers/responseHandler");
-var nodemailer = require("nodemailer");
 const encryptDecrypt = require("../../helpers/cryptoPassword");
 const generateToken = require("../../helpers/generateAuthToken");
-var random = require("random-number-generator");
 let mongoose = require("mongoose");
 const COUNTRIES = require("../../helpers/country");
 const STATES = require("../../helpers/state");
 const CITY = require("../../helpers/city");
-
+const AREA = require("../../helpers/area");
+const CsvParser = require('json2csv').Parser;
+var commonItem = require("./commonItem");
+var loadDashItemFilter = require('lodash');
+var nodemailer = require("nodemailer");
+var random = require("random-number-generator");
+var generator = require("generate-password");
+var itemPriceDiscountCommon = require("./itemPriceDiscountCommon");
+var fs = require("fs");
+const xml2js = require('xml2js');
+const parser = new xml2js.Parser();
 
 
 module.exports = {
-
-  getMedicine: async (req, res) => {
+  getFoodType: async (req, res) => {
     try {
-      var obj = await db.medicine.find({});
-      if (obj != "") {
-        sendResponse.to_user(res, 200, null, "get successfully", obj);
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      var foodTypeList = await db.foodType.find({});
+      foodArray = [];
+      for (var i = 0; i < foodTypeList.length; i++) {
+        foodArray.push({
+          id: foodTypeList[i].name,
+          text: foodTypeList[i].name,
+
+        });
       }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  saveNavBar: async (req, res) => {
-    try {
-      var name = req.body.newAddedchildNav;
-      var newAddedchildNav = req.body.parentNavName;
-      var condition = {
-        name: newAddedchildNav
-      }
-      var children = await db.medicine.findOne(condition);
-      if (req.body.type == 'child') {
-        if (children) {
-          var findIndex = children.children.findIndex((existingnewAddedchildNav) => newAddedchildNav == existingnewAddedchildNav)
+      var result = foodArray;
 
-          if (findIndex == -1) {
-            var arrChildren = children.children;
-            arrChildren.push({
-              positionId: 2,
-              name: name
-              // url:
-            });
-            // arrChildren.push(name);  
-            var updatechildren = await db.medicine.findOneAndUpdate(
-              { name: newAddedchildNav },
-              {
-                children: arrChildren
-              },
-              {
-                new: true,
-              }
-            );
-            if (updatechildren) {
-              sendResponse.to_user(res, 200, null, "Update Succeded", updatechildren);
-            }
-          }
-          else {
-            sendResponse.to_user(res, 202, null, "Interval already exists", null);
-          }
-        } else {
-          var newchildren = {
-            name: name,
-            urlLink: req.body.urlLink
-          }
-          var children = new db.medicine(newchildren);
-          await children.save();
-
-          sendResponse.to_user(res, 200, null, "Saved");
-        }
-      } else {
-        if (children) {
-          for (var j = 0; j < children.children.length; j++) {
-            if (children.children[j].name == name) {
-              var arrSubChildren = children.children[j].subChild;
-              // arrSubChildren.push(req.body.newSubchildNav); 
-              arrSubChildren.push({
-                positionId: 3,
-                name: req.body.newSubchildNav
-                // url: req.body.address,
-              });
-              var updateSubchildren = await db.medicine.updateOne(
-                {
-                  name: req.body.parentNavName,
-                  children: { $elemMatch: { name: name } }
-                },
-                {
-                  $set: {
-                    "children.$.subChild": arrSubChildren,
-                  },
-                }
-                // {
-                //   subChild: arrSubChildren
-                //     },
-                // {
-                //   new: true,
-                // }
-              );
-              if (updateSubchildren) {
-                sendResponse.to_user(res, 200, null, "Update Succeded", updateSubchildren);
-              }
-            }
-          }
-        }
-      }
-
-
-
-
-    } catch (error) {
-      console.log(error);
-      sendResponse.to_user(res, 400, error, error.message);
-    }
-  },
-  navNameWithUrlUpdated: async (req, res) => {
-    try {
-      var idWiseReplace = req.body.Id;
-      var name = req.body.name;
-      var condition = {
-        _id: idWiseReplace
-      }
-      var children = await db.medicine.findOne(condition);
-
-      if (req.body.type == 'child' && req.body.subChildType != 4) {
-        if (children) {
-          var updatechildren = await db.medicine.findOneAndUpdate(
-            { _id: idWiseReplace },
-            {
-              name: name,
-              urlLink: req.body.urlLink
-            },
-            {
-              new: true,
-            }
-          );
-          if (updatechildren) {
-            sendResponse.to_user(res, 200, null, "Update Succeded", updatechildren);
-          }
-          else {
-            sendResponse.to_user(res, 202, null, "Name already exists", null);
-          }
-        }
-      } else if (req.body.type == 'subChild' && req.body.subChildType != 4) {
-        if (children) {
-          for (var j = 0; j < children.children.length; j++) {
-            if (children.children[j].name == req.body.childId) {
-
-
-              var updateSubchildren = await db.medicine.updateOne(
-                {
-                  _id: idWiseReplace,
-                  children: { $elemMatch: { name: req.body.childId } }
-                },
-                {
-                  $set: {
-                    "children.$.name": name,
-                    "children.$.urlLink": req.body.urlLink,
-                  },
-                }
-              );
-              if (updateSubchildren) {
-                sendResponse.to_user(res, 200, null, "Update Succeded", updateSubchildren);
-              }
-            }
-          }
-        }
-      } else {
-        if (children) {
-          for (var j = 0; j < children.children.length; j++) {
-            if (children.children[j].name == req.body.childId) {
-              for (var k = 0; k < children.children[j].subChild.length; k++) {
-                if (children.children[j].subChild[k].name == req.body.subChildId) {
-                  var updateSubchildren = await db.medicine.updateOne(
-                    {
-                      _id: idWiseReplace,
-                      children: { $elemMatch: { name: req.body.childId } }
-                    },
-                    {
-                      $set: {
-                        "subChild.$.name": name,
-                        "children.$.urlLink": req.body.urlLink,
-                      },
-                    }
-                  );
-                  if (updateSubchildren) {
-                    sendResponse.to_user(res, 200, null, "Update Succeded", updateSubchildren);
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch (error) {
-      console.log(error);
-      sendResponse.to_user(res, 400, error, error.message);
-    }
-  },
-  getPlantRules: async (req, res) => {
-    try {
-      var obj = await db.plantRules.find({ status: 1 });
-      if (obj != "") {
-        sendResponse.to_user(res, 200, null, "get successfully", obj);
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  addPlantRules: async (req, res) => {
-    try {
-      var condition = {
-        typeCode: req.body.typeCode,
-        status: 1,
-      };
-      data = {
-        typeCode: req.body.typeCode,
-        value: req.body.value,
-        Unit: req.body.Unit,
-        comment: req.body.comment,
-      };
-      var success = await db.plantRules.findOne(condition);
-      if (success) {
-        sendResponse.to_user(
-          res,
-          409,
-          "DATA_ALREADY_EXIST",
-          "TypeCode already taken",
-          success
-        );
-      } else {
-        var obj = new db.plantRules(data);
-        await obj.save();
+      if (result != "") {
         sendResponse.to_user(
           res,
           200,
           null,
-          "New rule added added successfully",
-          obj
+          "get successfully",
+          result
         );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", result);
       }
     } catch (e) {
-      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  changePassword: async (req, res) => {
+    try {
+      var oldPassword = await db.restaurant.findOne({ _id: req.body.restaurantId, password: req.body.oldPassword })
+
+      if (oldPassword) {
+        await db.restaurant.findOneAndUpdate(
+          {
+            _id: req.body.restaurantId,
+          },
+          {
+            $set: {
+              password: req.body.newPassword,
+            },
+          }
+        );
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Password Changed",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          400,
+          null,
+          "Password does  not match with old password",
+          null
+        );
+        return;
+      }
+
+    } catch (e) {
+      // console.log(e)
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  updatePlantRules: async (req, res) => {
+  addCategory: async (req, res) => {
     try {
-      const filter = { _id: req.body.plantRulesId };
-      update = {
-        typeCode: req.body.typeCode,
-        value: req.body.value,
-        Unit: req.body.Unit,
-        comment: req.body.comment,
+      var data = {
+        title: req.body.title,
       };
-      var success = await db.plantRules.findByIdAndUpdate(filter, update, {
+      var success = await db.category(data);
+      await success.save();
+
+      if (success) {
+        var itemCategoriesData = {
+          categoryId: success._id,//categoryDataSuccess._id,
+        }
+        var itemCategoriesSuccess = await db.itemCategories(itemCategoriesData);
+        await itemCategoriesSuccess.save();
+      }
+
+      if (itemCategoriesSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Added",
+          itemCategoriesSuccess
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addSubCategory: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+
+      var data = {
+        title: req.body.title,
+        image: filePath
+      };
+      let success = await db.subCategory(data);
+      await success.save();
+
+      if (success) {
+        var itemCategoriesData = {
+          categoryId: req.body.categoryId,//categoryDataSuccess._id,
+          // subCategoryId: success._id,
+        }
+        const updated = {
+          categoryId: req.body.categoryId,//categoryDataSuccess._id,
+          subCategoryId: success._id,
+        };
+        var findSubCategoryExitOrNot = await db.itemCategories.findOne(itemCategoriesData)
+        if (findSubCategoryExitOrNot) {
+          if (findSubCategoryExitOrNot.subCategoryId) {
+            var itemCategoriesSuccess = await db.itemCategories(updated);
+            await itemCategoriesSuccess.save();
+          } else {
+            var itemCategoriesSuccess = await db.itemCategories.findOneAndUpdate(itemCategoriesData, updated);
+          }
+        } else {
+          var itemCategoriesSuccess = await db.itemCategories(updated);
+          await itemCategoriesSuccess.save();
+        }
+
+
+      }
+      if (itemCategoriesSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Added",
+          itemCategoriesSuccess
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getResturantProfile: async (req, res) => {
+    try {
+      var restaurantData = await db.restaurant.findById({ _id: req.query.restaurantId })
+      var ownerData = await db.ownerData.findOne({ restaurants: req.query.restaurantId })
+      var restaurantDetailsData = {
+        restaurantDetails: restaurantData._doc,
+        ownerDataDetails: ownerData
+      }
+
+      if (restaurantDetailsData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", restaurantDetailsData);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getFSSAIDetails: async (req, res) => {
+    try {
+      var fssaiDetailsData = await db.fssaiDetails.findOne({ restaurantId: req.query.restaurantId })
+      if (fssaiDetailsData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", fssaiDetailsData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getOwnerAndLocationDetails: async (req, res) => {
+    try {
+      var ownerData = await db.ownerData.findOne({ restaurants: req.query.restaurantId }).populate({
+        path: "restaurants",
+        select: [
+          "closeTime",
+          "openTime",
+          "location",
+          "address",
+          "state",
+          "postalCode"
+
+        ],
+      });
+      if (ownerData) {
+        var locationLatLongValue = await db.point.findById({ _id: ownerData.restaurants.location })
+      }
+
+      var ownerDetailsData = {
+        ownerData: ownerData,
+        locationDetails: locationLatLongValue
+      }
+
+      if (ownerData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", ownerDetailsData);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getGSTPANDetails: async (req, res) => {
+    try {
+      var gstPanData = await db.gstPanDetails.findOne({ ownerId: req.query.ownerId }).populate({
+        path: "fileInfo",
+        select: [
+          "fileType",
+          "fileName",
+          "filePath",
+        ],
+      });
+      if (gstPanData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", gstPanData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getBankDetails: async (req, res) => {
+    try {
+      var getBankData = await db.bankDetails.findOne({ restaurantId: req.query.restaurantId }).populate({
+        path: "fileInfo",
+        select: [
+          "fileType",
+          "fileName",
+          "filePath",
+        ],
+      });
+      if (getBankData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", getBankData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  resturantUpdateProfile: async (req, res) => {
+    try {
+      var restaurantImage = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["restaurantImage"]) {
+        imageArray["restaurantImage"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            restaurantImage.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var openTime = req.body.openTime.slice(0, 2)
+      var closeTime = req.body.closeTime.slice(0, 2)
+
+      if (openTime > 12) {
+        var hourTime = openTime - 12//12 hour format
+        var finalOpenTime = req.body.openTime + ' ' + 'PM';
+
+      } else {
+        var finalOpenTime = req.body.openTime + ' ' + 'AM';
+      }
+      if (closeTime > 12) {
+        var hourTime = closeTime - 12//12 hour format
+        var finalCloseTime = req.body.closeTime + ' ' + 'PM';
+      } else {
+        var finalCloseTime = req.body.closeTime + ' ' + 'AM';
+      }
+
+      const filter = { _id: req.body.restaurantId };
+      const update = {
+        image: filePath,
+        name: req.body.restaurantName,
+        username: req.body.restauranEmailId,
+        openTime: finalOpenTime,
+        closeTime: finalCloseTime,
+        description: req.body.description,
+        password: req.body.password,
+      };
+      var success = await db.restaurant.findByIdAndUpdate(filter, update, {
         new: true,
       });
       if (!success) {
@@ -265,7 +351,7 @@ module.exports = {
           res,
           404,
           "DATA_NOT_FOUND",
-          "Rule Not Found With Id",
+          "profile not found with this Id",
           null
         );
       } else {
@@ -273,32 +359,7 @@ module.exports = {
           res,
           200,
           null,
-          "Rule Updated Successfully",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deletePlantRules: async (req, res) => {
-    try {
-      var success = await db.plantRules.findByIdAndRemove(req.query.Id);
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          " Deleted Successfully",
+          "Profile updated successfully ",
           success
         );
       }
@@ -306,15 +367,50 @@ module.exports = {
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  ///Login api
-  adminLogin: async (req, res) => {
+  restaurantLogin: async (req, res) => {
     try {
-      var condition = {
-        adminEmail: req.body.adminEmail,
-        password: encryptDecrypt.encrypt(req.body.password),
+      let filter = {
+        username: req.body.emailId,
+        password: req.body.password,
+        // status: 1//encryptDecrypt.encrypt(req.body.password),
       };
-      var adminData = await db.admin.findOne(condition);
-      if (!adminData) {
+      var options = {
+        // populate: [
+        //   {
+        //     path: "role",
+        //     select: [
+        //       "role",
+        //       "roleName",
+        //       "roleNote",
+        //       "previledge",
+        //     ],
+        //   },
+        // ],
+        lean: true,
+        page: parseInt(req.query.page) || 1,
+        limit: 20,
+        sort: { createdAt: -1 },
+      };
+      var restaurantData = await db.restaurant.paginate(filter, options);
+
+
+      if (restaurantData.docs.length > 0/* campaignerUserId */) {
+        authToken = generateToken.authToken({
+          _id: restaurantData.docs[0]._id,
+        });
+        sendResponse.to_user(res, 200, null, "Login successfully!!", {
+          userToken: authToken,
+          restaurantData: {
+            userName: restaurantData.docs[0].name,
+            userId: restaurantData.docs[0]._id,
+            emailId: restaurantData.docs[0].username,
+            image: restaurantData.docs[0].image,
+            status: restaurantData.docs[0].status,
+            isActive: restaurantData.docs[0].isActive,
+            // profilePic: userData.profilePic,
+          },
+        });
+      } else {
         sendResponse.to_user(
           res,
           400,
@@ -322,1435 +418,6 @@ module.exports = {
           "Email ID or Password Incorrect",
           null
         );
-      } else {
-        authToken = generateToken.authToken({
-          _id: adminData._id,
-        });
-        sendResponse.to_user(res, 200, null, "Login successfully!!", {
-          adminToken: authToken,
-          adminData: {
-            adminName: adminData.adminName,
-            adminEmail: adminData.adminEmail,
-            profilePic: adminData.profilePic,
-          },
-        });
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  //  Forgot password API
-  forgotPassword: async (req, res) => {
-    try {
-      var condition = {
-        adminEmail: req.body.emailId,
-        // status: 1,
-      };
-      var adminData = await db.admin.findOne(condition);
-      if (!adminData) {
-        sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
-      } else {
-        var otpExpiryTime = await db.plantRules.findOne({
-          typeCode: "OTP",
-          status: 1,
-        });
-        var now = Date.now();
-        var time =
-          now + parseInt(otpExpiryTime.value) * 60 * 1000; /*24 hrs in ms*/
-        var otpGen = random(999999, 111111); // random integer between 10 and 50
-        adminData.OTP = otpGen;
-        adminData.otpExpireTime = time;
-        adminData.verifyOtp = true;
-        await adminData.save();
-        var mailDbData = await db.plantRules.findOne({
-          typeCode: "gmail",
-          status: 1,
-        });
-
-        var mailer = nodemailer.createTransport({
-          service: mailDbData.typeCode,
-          auth: {
-            user: mailDbData.emailId,
-            pass: encryptDecrypt.decrypt(mailDbData.password),
-          },
-        });
-        var email = {
-          // from: "info@5wh.com",
-          from: "5WH Support<" + mailDbData.emailId + ">",
-          to: req.body.emailId,
-          subject: "Account Recover Password",
-          text:
-            "Hey Please use the code" +
-            otpGen +
-            "It is only valid for " +
-            otpExpiryTime.value +
-            " minutes.",
-          html:
-            "Dear " +
-            adminData.adminName +
-            ",<br><br>" +
-            "Please enter the below mentioned OTP to verify your email and do not share the same with anyone. " +
-            "It is only valid for " +
-            otpExpiryTime.value +
-            " minutes.<br><br> " +
-            "Your Recover code is: <b>" +
-            otpGen +
-            " </b><br>If you received this message by mistake, please report to, " +
-            "info@sdmsols.com and follow with its deletion, so that we can ensure such a mistake does not occur in the future." +
-            "<br><br>" +
-            "Thanks and Regards,<br>Surendra Lenka",
-        };
-        mailer.sendMail(email, function (err) {
-          if (err) {
-            sendResponse.to_user(
-              res,
-              400,
-              err,
-              "Please use valid email address"
-            );
-            return;
-          } else {
-            console.log(res);
-            sendResponse.to_user(
-              res,
-              200,
-              null,
-              "OTP Sent to Your Email",
-              null
-            );
-          }
-        });
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  addContent: async (req, res) => {
-    try {
-      var uploadImages = [];
-      var imageArray = req.files;
-      var k = 0;
-      if (imageArray["uploadImages"]) {
-        imageArray["uploadImages"].forEach(async (img) => {
-          if (
-            img["mimetype"] == "image/jpeg" ||
-            img["mimetype"] == "image/png"
-          ) {
-            uploadImages.push({
-              Image: img["path"],
-              filename: img["filename"],
-            });
-            k++;
-          } else {
-            sendResponse.to_user(
-              res,
-              400,
-              "File_type_Error",
-              "Please upload image file for image"
-            );
-          }
-        });
-      }
-      var data = {
-        headLine: req.body.headLine,
-        categoryId: req.body.categoryId,
-        description: req.body.description,
-        photo: uploadImages,//req.file.path,
-        benefits: req.body.benefits,
-        precautions: req.body.precautions,
-        recommendedDosage: req.body.recommendedDosage,
-        howToUse: req.body.howToUse,
-        faqs: req.body.faqs,
-        references: req.body.references,
-      };
-      let success = await db.plantContent(data);
-      await success.save();
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Content Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  updateContent: async (req, res) => {
-    try {
-      const filter = { _id: req.body.Id };
-      const update = {
-        headLine: req.body.headLine,
-        categoryId: mongoose.Types.ObjectId(req.body.categoryId),
-        description: req.body.description,
-        benefits: req.body.benefits,
-        precautions: req.body.precautions,
-        recommendedDosage: req.body.recommendedDosage,
-        howToUse: req.body.howToUse,
-        faqs: req.body.faqs,
-        references: req.body.references,
-      };
-      var success = await db.plantContent.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "content not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          " content updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteContent: async (req, res) => {
-    try {
-      var success = await db.plantContent.findByIdAndUpdate(
-        {
-          _id: req.query.Id,
-        },
-        {
-          deletedStatus: 1,
-        },
-        {
-          new: true,
-        }
-      );
-      // var success = await db.plantContent.findByIdAndRemove(
-      //   req.query.Id
-      // );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "Content Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  permanetDeleteContent: async (req, res) => {
-    try {
-      var success = await db.plantContent.findByIdAndRemove(
-        req.query.Id
-      );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "Content Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  getDeletedListContent: async (req, res) => {
-    try {
-      var condition = {
-        deletedStatus: 1,
-        $or: [
-          {
-            headLine: {
-              $regex: ".*" + req.query.searchKey + ".*",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.plantContent.find(condition).sort({ 'headLine': 'asc' });
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Content get successfully",
-          obj
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  addSeller: async (req, res) => {
-    try {
-      var profilePicture = [];
-      var uploadTexts = [];
-      var imageArray = req.files;
-      var i = 0;
-    if (imageArray["profilePicture"]) {
-      imageArray["profilePicture"].forEach(async (img) => {
-        if (
-          img["mimetype"] == "image/jpeg" ||
-          img["mimetype"] == "image/png"
-        ) {
-          profilePicture.push({
-            filePath: img["path"],
-            filename: img["filename"],
-          });
-          i++;
-        } else {
-          sendResponse.to_user(
-            res,
-            400,
-            "File_type_Error",
-            "Please upload image file for image"
-          );
-        }
-      });
-    }
-
-    var l = 0;
-    if (imageArray["uploadTexts"]) {
-      imageArray["uploadTexts"].forEach((txt) => {
-        if (txt["mimetype"] == "text/plain" ||
-          txt["mimetype"] ==
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-          txt["mimetype"] == "application/msword" ||
-          txt["mimetype"] == "application/pdf") {
-          uploadTexts.push({
-            filePath: txt["path"],
-            filename: imageArray.uploadTexts[0].originalname,
-            // fileType: imageArray.uploadTexts[0].mimetype,
-          });
-          l++;
-        } else {
-          sendResponse.to_user(
-            res,
-            400,
-            "File_type_Error",
-            "Please upload text,docs,excel,pdf file for text"
-          );
-        }
-      });
-    }
-
-if(req.body.useType=='2'){
-  var roleData = {
-    role: req.body.useType,
-    description: 'testing role data for Admin',//after need to dynamically change.
-    previledge: 'admin',//email need to change spelling
-  }
-  var roleDataSuccess = await db.role(roleData);
-   await roleDataSuccess.save();
-}
-if(roleDataSuccess){
-  var userData = {
-    userName: req.body.userName?req.body.userName:req.body.emailId,
-    password: req.body.password,
-    emailId: req.body.emailId,//email need to change spelling
-    role: roleDataSuccess._id,//objectId but roll table need to add.
-    useType: req.body.useType,
- }
- var userDataSuccess = await db.user(userData);
-   await userDataSuccess.save();
-}
-    
-//Location Table data start
-      var addressData = {
-        userId: userDataSuccess._id,
-        // locationType:req.body.locationType,
-        country: JSON.parse(req.body.country),/////how to get
-        state: JSON.parse(req.body.state),/////how to get
-        city: JSON.parse(req.body.city),/////how to get
-        line1: req.body.line1,
-        line2: req.body.line2,
-        zipCode: req.body.zipCode,
-        
-     }
-     var addressDataSuccess = await db.location(addressData);
-       await addressDataSuccess.save();
-       //personalInformation Table data start
-     if(addressDataSuccess){
-      var personalInformationData = {
-              userId: userDataSuccess._id,
-              firstName: req.body.firstName,
-              middleName: req.body.middleName,
-              lastName: req.body.lastName,
-              birthDate: req.body.patientDOB,
-              mobile: req.body.mobile,
-              phoneCode: req.body.phoneCode,
-              homePhone: req.body.homePhone,//need to ask
-              officePhone: req.body.officePhone,//mobile need to change spelling
-              birthDate:req.body.birthDate,
-      }
-      var personalInformationSuccess = await db.personalInformation(personalInformationData);
-      await personalInformationSuccess.save();
-     } 
-
-    var contentCategoryList = [];
-
-    var imageFileObj = {
-      contentCategory:2,
-      contentCategoryId: contentCategoryList,//req.file.path,
-    };
-    let contentDeliveryLocation = await db.contentDeliveryLocation(imageFileObj);
-    await contentDeliveryLocation.save();
-
-    if(contentDeliveryLocation){
-      var data = {
-         userId: userDataSuccess._id,
-        companyUrl: req.body.companyUrl,
-        description: req.body.description,
-        contentCategoryLocId: contentDeliveryLocation._id,//req.file.path,
-      };
-      var sellerSuccess = await db.seller(data);
-      await sellerSuccess.save();
-    }
-      if (sellerSuccess) {
-        contentCategoryList.push({
-          sellerId: sellerSuccess._id,
-          images:profilePicture,
-          docs:uploadTexts
-        });
-        var success = await db.contentDeliveryLocation.findByIdAndUpdate(
-          { _id: contentDeliveryLocation._id },
-          { contentCategoryId: contentCategoryList },
-          {
-            new: true,
-          }
-        );
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Seller Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  addProduct: async (req, res) => {
-    try {
-      var uploadImages = [];
-      var uploadVideos = [];
-
-      var imageArray = req.files;
-      var k = 0;
-      if (imageArray["uploadImages"]) {
-        imageArray["uploadImages"].forEach(async (img) => {
-          if (
-            img["mimetype"] == "image/jpeg" ||
-            img["mimetype"] == "image/png"
-          ) {
-            uploadImages.push({
-              filePath: img["path"],
-              filename: img["filename"],
-            });
-            k++;
-          } else {
-            sendResponse.to_user(
-              res,
-              400,
-              "File_type_Error",
-              "Please upload image file for image"
-            );
-          }
-        });
-      }
-      var j = 0;
-      if (imageArray["uploadVideos"]) {
-        imageArray["uploadVideos"].forEach((vid) => {
-          if (
-            vid["mimetype"] == "video/mp4" || vid["mimetype"] == "video/MP4" ||
-            vid["mimetype"] == "video/3gpp" ||
-            vid["mimetype"] == "video/x-flv" ||
-            vid["mimetype"] == "application/x-mpegURL" ||
-            vid["mimetype"] == "video/x-msvideo" ||
-            vid["mimetype"] == "video/quicktime"
-          ) {
-            uploadVideos.push({
-              filePath: vid["path"]
-            });
-
-            j++;
-          } else {
-            sendResponse.to_user(
-              res,
-              400,
-              "File_type_Error",
-              "Please upload video file for videos"
-            );
-          }
-        });
-      }
-
-      var contentCategoryList = [];
-
-      var imageFileObj = {
-        contentCategory:0,
-        contentCategoryId: contentCategoryList,//req.file.path,
-      };
-      let contentDeliveryLocation = await db.contentDeliveryLocation(imageFileObj);
-      await contentDeliveryLocation.save();
-  
-  if(contentDeliveryLocation){
-if(req.body.sellingPrice>0){
-  var number = req.body.maxRetailPrice;
-  var percentToGet = req.body.discountPercent;
-  //Calculate the percent.
-  var calculateValue = (percentToGet / 100) * number;
-  var specialOfferPrice = number-calculateValue;
-
-      var data = {
-        discountPercent: req.body.discountPercent,
-        sellerId: req.body.sellerId,
-        categoryId: req.body.categoryId,
-        subCatId: req.body.subCategoryId,
-        name: req.body.name,
-        description: req.body.description,
-        contentCategoryId: contentDeliveryLocation._id,
-        // productImage: uploadImages,//req.file.path,
-        // productVideo: uploadVideos,
-        sellingPrice: req.body.sellingPrice,
-        maxRetailPrice: req.body.maxRetailPrice,
-        specialOfferPrice: specialOfferPrice,
-        availableUnits: req.body.availableUnits,
-        color: req.body.color,
-        weight: req.body.weight,
-        inStock: req.body.inStock,
-        skuNumber: req.body.skuNumber,
-        upcNumber: req.body.upcNumber,
-      };
-      var successProduct = await db.product(data);
-      await successProduct.save();
-    }
-  }
-  if (successProduct) {
-    contentCategoryList.push({
-      productId: successProduct._id,
-      images: uploadImages,//req.file.path,
-      videos: uploadVideos,
-    });
-    var success = await db.contentDeliveryLocation.findByIdAndUpdate(
-      { _id: contentDeliveryLocation._id },
-      { contentCategoryId: contentCategoryList },
-      {
-        new: true,
-      }
-    );
-  }
-     
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Product Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  
-  getProduct: async (req, res) => {
-    try {
-      var options = {
-        populate: [
-          {
-            path: "categoryId",
-            select: ["name"],
-          },
-        ],
-        lean: true,
-        page: 1,//parseInt(req.query.page) || 1,
-        limit: 100,
-        sort: { createdAt: -1 },
-      };
-      var condition = {
-        productDeletedStatus: 0,
-        $or: [
-          {
-            description: {
-              $regex: ".*" + req.query.searchKey + ".*",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.product.paginate(condition, options);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Content get successfully",
-          obj.docs
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj.docs);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  updateProduct: async (req, res) => {
-    try {
-      const filter = { _id: req.body.Id };
-      if(req.body.sellingPrice>0){
-        var number = req.body.maxRetailPrice;
-        var percentToGet = req.body.discountPercent;
-        //Calculate the percent.
-        var calculateValue = (percentToGet / 100) * number;
-        var specialOfferPrice = number-calculateValue;
-
-
-      const update = {
-        categoryId: mongoose.Types.ObjectId(req.body.categoryId),
-        discountPercent: req.body.discountPercent,
-        name: req.body.name,
-        description: req.body.description,
-        // productImage: uploadImages,//req.file.path,
-        availableUnits: req.body.availableUnits,
-        sellingPrice: req.body.sellingPrice,
-        maxRetailPrice: req.body.maxRetailPrice,
-        specialOfferPrice: specialOfferPrice,
-        color: req.body.color,
-        weight: req.body.weight,
-        inStock: req.body.inStock,
-        skuNumber: req.body.skuNumber,
-        upcNumber: req.body.upcNumber,
-      };
-      var success = await db.product.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-    }
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "product not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Product updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteProduct: async (req, res) => {
-    try {
-
-      var success = await db.product.findByIdAndUpdate(
-        {
-          _id: req.query.Id,
-        },
-        {
-          productDeletedStatus: 1,
-        },
-        {
-          new: true,
-        }
-      );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "Product Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteStoryByIdOnImage: async (req, res) => {
-    try {
-      //image
-      var uploadImage = await db.product.findOne({ _id: req.query.productId },
-        {
-          productImage: {
-            $elemMatch: { _id: req.query.fileId }
-          }
-        });
-      //video---
-      var uploadVideo = await db.product.findOne({ _id: req.query.productId },
-        {
-          productVideo: {
-            $elemMatch: { _id: req.query.fileId }
-          }
-        });
-
-
-      if (uploadImage.productImage) {
-        if (uploadImage.productImage.length > 0) {
-          var arrIndex = `productImage.${req.query.index}`;
-          var success = await db.product.updateOne({
-            _id: req.query.productId,//ObjectId("6088effd504014487c5a3687"),
-            productImage: {
-              $elemMatch: { _id: req.query.fileId }//ObjectId("608bf8a13fe1462f7ce4acc3")}
-            }
-          },
-            { $unset: { [arrIndex]: 1 } },
-          )
-        }
-      }
-      if (uploadVideo.productVideo) {
-        if (uploadVideo.productVideo.length > 0) {
-          var arrIndex = `productVideo.${req.query.index}`;
-          var success = await db.product.updateOne(
-            { _id: req.query.productId },
-            {
-              $pull: {
-
-                productVideo: {
-                  _id: req.query.fileId,
-                },
-              },
-            },
-            { upsert: true }
-          );
-        }
-      }
-      if (success.nModified == 1) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Removed successfully!!",
-          null
-        );
-      }
-    } catch (e) {
-      console.log("err====", e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  getProductCategory: async (req, res) => {
-    try {
-      var condition = {
-        $or: [
-          {
-            name: {
-              $regex: ".*" + req.query.searchKey + ".*",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.category.find(condition);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Category get successfully",
-          obj
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  getSubProductCategory: async (req, res) => {
-    try {
-      var condition = {
-        $or: [
-          {
-            name: {
-              $regex: "." + req.query.searchKey + ".",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.subCategory.find(condition);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Sub Category get successfully",
-          obj
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  addSubProductCategory: async (req, res) => {
-    try {
-      var data = {
-        name: req.body.name,
-        categoryId: req.body.categoryId,
-      };
-      let success = await db.subCategory(data);
-      await success.save();
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Sub Category Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  updateSubProductCategory:   async (req, res) => {
-    try {
-      const filter = { _id: req.body.subCategoryId };
-      const update = {
-        name: req.body.name,
-        categoryId: req.body.categoryId,
-      };
-      var success = await db.subCategory.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "category updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteSubProductCategory: async (req, res) => {
-    try {
-      var success = await db.subCategory.findByIdAndRemove(
-        req.query.Id
-      );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  getSeller: async (req, res) => {
-    try {
-      var condition = {
-        $or: [
-          {
-            companyUrl: {
-              $regex: ".*" + req.query.searchKey + ".*",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.seller.find(condition);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Seller get successfully",
-          obj
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  addSubProductCategory: async (req, res) => {
-    try {
-      var data = {
-        name: req.body.name,
-        categoryId: req.body.categoryId,
-      };
-      let success = await db.subCategory(data);
-      await success.save();
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Sub Category Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  addProductCategory: async (req, res) => {
-    try {
-      var data = {
-        name: req.body.name,
-      };
-      let success = await db.category(data);
-      await success.save();
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Category Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  updateProductCategory: async (req, res) => {
-    try {
-      const filter = { _id: req.body.Id };
-      const update = {
-        name: req.body.name,
-      };
-      var success = await db.category.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "category updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteProductCategory: async (req, res) => {
-    try {
-      var success = await db.category.findByIdAndRemove(
-        req.query.Id
-      );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  ///////ayurvedic category-
-  getAyurvedicCategory: async (req, res) => {
-    try {
-      var condition = {
-        $or: [
-          {
-            categoryName: {
-              $regex: ".*" + req.query.searchKey + ".*",
-              $options: "si",
-            },
-          }
-        ],
-      };
-      var obj = await db.ayurvedicCategory.find(condition);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Category get successfully",
-          obj
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  addAyurvedicCategory: async (req, res) => {
-    try {
-      var data = {
-        categoryName: req.body.categoryName,
-      };
-      let success = await db.ayurvedicCategory(data);
-      await success.save();
-      if (success) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Category Add Sucessfull.",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  updateAyurvedicCategory: async (req, res) => {
-    try {
-      const filter = { _id: req.body.Id };
-      const update = {
-        categoryName: req.body.categoryName,
-      };
-      var success = await db.ayurvedicCategory.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "category updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteAyurvedicCategory: async (req, res) => {
-    try {
-      var success = await db.ayurvedicCategory.findByIdAndRemove(
-        req.query.Id
-      );
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "category Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Deleted",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  // GET OTP
-  getOtpTime: async (req, res) => {
-    try {
-      var emailOfUser = await db.admin.find({ adminEmail: req.query.id });
-      var optTime = emailOfUser[0].otpExpireTime;
-      if (emailOfUser != "") {
-        sendResponse.to_user(res, 200, null, "admin get successfully", optTime);
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          "NO_CONTENT",
-          "No admin Available",
-          null
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  //VERIFYOTP
-  verifyOtp: async (req, res) => {
-    try {
-      var condition = {
-        adminEmail: req.body.adminEmail,
-      };
-      var adminData = await db.admin.findOne(condition);
-      if (!adminData) {
-        sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
-      } else if (adminData.OTP != req.body.OTP) {
-        sendResponse.to_user(res, 202, null, " Invalid OTP", null);
-      } else {
-        adminData.verifyOtp = true;
-        await adminData.save();
-
-        sendResponse.to_user(res, 200, null, "OTP verified successfully", null);
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  //RESET PASSWORD
-  resetPassword: async (req, res) => {
-    try {
-      if (req.body.newPassword == req.body.confirmPassword) {
-        var success = await db.admin.findOne({
-          adminEmail: req.body.adminEmail,
-          verifyOtp: true,
-        });
-        if (!success) {
-          sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
-        } else {
-          await db.admin.findOneAndUpdate(
-            {
-              adminEmail: req.body.adminEmail,
-            },
-            {
-              $set: {
-                password: encryptDecrypt.encrypt(req.body.newPassword),
-                verifyOtp: false,
-              },
-            },
-            { new: true }
-          );
-          sendResponse.to_user(
-            res,
-            200,
-            null,
-            "Password reset successfully!!",
-            null
-          );
-        }
-      } else {
-        sendResponse.to_user(
-          res,
-          400,
-          null,
-          "New password and confirm password don't match",
-          null
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  /// api for coupen
-  addCoupon: async (req, res) => {
-    try {
-      var expiryTime = new Date(req.body.expiryTime); //req.body.expiryTime
-      var condition = {
-        couponName: req.body.couponName,
-        status: 1,
-      };
-      data = {
-        couponName: req.body.couponName,
-        productCategory: req.body.categoryId,
-        emailId: req.body.emailId,
-        discountPercentage: req.body.discountPercentage,
-        description: req.body.description,
-        // expiryTime: Date.now() + (req.body.expiryTime * 86,400)
-        expiryTime: expiryTime,
-      };
-      var success = await db.coupon.findOne(condition);
-      if (success) {
-        sendResponse.to_user(
-          res,
-          409,
-          "DATA_ALREADY_EXIST",
-          "Coupon already taken",
-          null
-        );
-      } else {
-        var obj = new db.coupon(data);
-        await obj.save();
-        sendResponse.to_user(res, 200, null, "Coupon added successfully", obj);
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  getCoupon: async (req, res) => {
-    try {
-      var options = {
-        populate: [
-          {
-            path: "productCategory",
-            select: ["name"],
-          },
-        ],
-        lean: true,
-        page: 1,//parseInt(req.query.page) || 1,
-        limit: 100,
-        sort: { createdAt: -1 },
-      };
-      var condition = {
-        status: 1 ,
-      };
-      var obj = await db.coupon.paginate(condition, options);
-      if (obj != "") {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "coupon get successfully",
-          obj.docs
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj.docs);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-    // try {
-    //   var obj = await db.coupon.find({ status: 1 });
-    //   if (obj != "") {
-    //     sendResponse.to_user(res, 200, null, "coupon get successfully", obj);
-    //   } else {
-    //     sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
-    //   }
-    // } catch (e) {
-    //   sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    // }
-  },
-  updateCoupon: async (req, res) => {
-    try {
-      var expiryTime = new Date(req.body.expiryTime);
-      const filter = { _id: req.body.couponId };
-      update = {
-        couponName: req.body.couponName,
-        productCategory: req.body.categoryId,
-        emailId: req.body.emailId,
-        discountPercentage: req.body.discountPercentage,
-        description: req.body.description,
-        expiryTime: expiryTime,
-        //expiryTime: req.body.expiryTime * 86400
-      };
-
-      var success = await db.coupon.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "Coupon Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Coupon Updated Successfully",
-          success
-        );
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  addAbout: async (req, res) => {
-    try {
-      var uploadImages = [];
-
-      var imageArray = req.files;
-      var k = 0;
-      if (imageArray["uploadImages"]) {
-        imageArray["uploadImages"].forEach(async (img) => {
-          if (
-            img["mimetype"] == "image/jpeg" ||
-            img["mimetype"] == "image/png"
-          ) {
-            uploadImages.push({
-              Image: img["path"],
-              filename: img["filename"],
-            });
-            k++;
-          } else {
-            sendResponse.to_user(
-              res,
-              400,
-              "File_type_Error",
-              "Please upload image file for image"
-            );
-          }
-        });
-      }
-      var data = {
-        description: req.body.description,
-      };
-      var about_us = new db.about_us(data);
-      await about_us.save();
-      sendResponse.to_user(
-        res,
-        200,
-        null,
-        "Your about_us added successfully",
-        about_us
-      );
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  getAbout: async (req, res) => {
-    try {
-      var obj = await db.about_us.find({});
-      if (obj != "") {
-        sendResponse.to_user(res, 200, null, "Content get successfully", obj);
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  updateAbout: async (req, res) => {
-    try {
-      const filter = { _id: req.body.Id };
-      const update = {
-        description: req.body.description,
-      };
-      var success = await db.about_us.findByIdAndUpdate(filter, update, {
-        new: true,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "about not found with this Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "About updated successfully ",
-          success
-        );
-      }
-    } catch (e) {
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  deleteAbout: async (req, res) => {
-    try {
-      var success = await db.about_us.findByIdAndRemove({
-        _id: req.query.Id,
-      });
-      if (!success) {
-        sendResponse.to_user(
-          res,
-          404,
-          "DATA_NOT_FOUND",
-          "About Not Found With Id",
-          null
-        );
-      } else {
-        sendResponse.to_user(res, 200, null, "Deleted", success);
       }
     } catch (e) {
       console.log(e);
@@ -1862,149 +529,235 @@ if(req.body.sellingPrice>0){
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  getSubcategory: async (req, res) => {
+  area: async (req, res) => {
     try {
-      var selectedCategoryId = req.query.selectedCategoryId;
+      var cityId = req.query.cityId;
       finalArray = [];
-      var filteredSubcategory = await db.subCategory.find({categoryId:selectedCategoryId});
-      var categories = await db.category.find({});
-      var index = categories.findIndex((category) =>
-      selectedCategoryId === category.id
-      );
-      if (filteredSubcategory.length > 0) {
-        for (var i = 0; i < filteredSubcategory.length; i++) {
+      var filteredCity = AREA.filter((area) => {
+        return area.city_id === cityId;
+      });
+      if (filteredCity.length > 0) {
+        for (var i = 0; i < filteredCity.length; i++) {
           finalArray.push({
-            id: filteredSubcategory[i].id,
-            text: filteredSubcategory[i].name,
+            id: filteredCity[i].id,
+            text: filteredCity[i].name,
+            lat: filteredCity[i].latitude,
+            lng: filteredCity[i].longitude,
           });
         }
       } else {
-        const filteredSubcategory = categories.filter((category) => {
-          return category.id === selectedCategoryId;
+        var filteredArea = CITY.filter((city) => {
+          return city.id === cityId;
         });
-        for (var i = 0; i < filteredSubcategory.length; i++) {
+        for (var i = 0; i < filteredArea.length; i++) {
           finalArray.push({
-            id: filteredSubcategory[i].id,
-            text: filteredSubcategory[i].name,
+            id: filteredArea[i].id,
+            text: filteredArea[i].name,
+            lat: filteredArea[i].latitude,
+            lng: filteredArea[i].longitude,
           });
         }
 
       }
-      sendResponse.to_user(res, 200, null, "State list found", finalArray);
+      sendResponse.to_user(res, 200, null, "City list found", finalArray);
     } catch (e) {
       console.log("err====", e);
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  addCarrier: async (req, res) => {
+  getAddonGroupData: async (req, res) => {
     try {
-      if (req.body.city) {
-        cityCheck = req.body.city;
-        var city_object =
-          !/[^,:{}\[\]0-9.\-+Eaeflnr-u \n\r\t]/.test(
-            cityCheck.replace(/"(\\.|[^"\\])*"/g, "")
-          ) && eval("(" + cityCheck + ")");
-        var type = typeof city_object;
-        if (type == "object") {
-          city = JSON.parse(req.body.city);
-          if (!city.id) {
-            sendResponse.to_user(
-              res,
-              400,
-              "valiadtion_Error",
-              "city is required",
-              null
-            );
-            return;
-          }
-        } else {
-          sendResponse.to_user(
-            res,
-            400,
-            "format_Error",
-            "city is not in json object format ",
-            null
-          );
-          return;
-        }
-      } else {
-        city = {
-          id: "null",
-          name: "null",
-          state_id: "null",
-        };
-      }
-      countryCheck = req.body.country;
-      var country_object =
-        !/[^,:{}\[\]0-9.\-+Eaeflnr-u \n\r\t]/.test(
-          countryCheck.replace(/"(\\.|[^"\\])*"/g, "")
-        ) && eval("(" + countryCheck + ")");
-      var type = typeof country_object;
-      if (type == "object") {
-        country = JSON.parse(req.body.country);
-        if (!country.id) {
-          sendResponse.to_user(
-            res,
-            400,
-            "valiadtion_Error",
-            "country is required",
-            null
-          );
-          return;
-        }
-      } else {
+      var filter = {
+        isAvailable: true
+      };
+      var obj = await db.orderOption.find(filter);
+      if (obj != "") {
         sendResponse.to_user(
           res,
-          400,
-          "format_Error",
-          "country is not in json object format ",
-          null
+          200,
+          null,
+          "get successfully",
+          obj
         );
-        return;
-      }
-      stateCheck = req.body.state;
-      var state_object =
-        !/[^,:{}\[\]0-9.\-+Eaeflnr-u \n\r\t]/.test(
-          stateCheck.replace(/"(\\.|[^"\\])*"/g, "")
-        ) && eval("(" + stateCheck + ")");
-      var type = typeof state_object;
-      if (type == "object") {
-        state = JSON.parse(req.body.state);
-        if (!state.id) {
-          sendResponse.to_user(
-            res,
-            400,
-            "valiadtion_Error",
-            "state is required",
-            null
-          );
-          return;
-        }
       } else {
-        sendResponse.to_user(
-          res,
-          400,
-          "format_Error",
-          "state is not in json object format ",
-          null
-        );
-        return;
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
       }
-      var uploadImages = [];
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getAddonData: async (req, res) => {
+    try {
 
+      var obj = await db.orderOption.find({});
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  createNewAddOn: async (req, res) => {
+    try {
+      var optionsIdList = [];
+      var createNewOptionsData = {
+        title: req.body.title,
+        price: req.body.price,
+        type: req.body.foodType,
+        isAvailable: true,
+      }
+      var createNewOptionsDataSuccess = await db.orderOption(createNewOptionsData);
+      await createNewOptionsDataSuccess.save();
+      // if(createNewOptionsDataSuccess){
+      //   optionsIdList.push(createNewOptionsDataSuccess._id);
+      //   var createNewAddOnData = {
+      //     options: optionsIdList,
+      //   }
+      //   var createNewAddOnDataSuccess = await db.orderAddon(createNewAddOnData);
+      //   await createNewAddOnDataSuccess.save();
+      // }
+      if (createNewOptionsDataSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          createNewOptionsDataSuccess
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  createNewAddonGroup: async (req, res) => {
+    try {
+      var optionsIdList = [];
+      // var createNewOptionsData = {
+      //   title: req.body.title,
+      //   price: req.body.price,
+      //   type: req.body.foodType,
+      //   isAvailable: true,
+      // }
+      // var createNewOptionsDataSuccess = await db.orderOption(createNewOptionsData);
+      // await createNewOptionsDataSuccess.save();
+      // if(createNewOptionsDataSuccess){
+      // optionsIdList.push(createNewOptionsDataSuccess._id);
+      var createNewAddOnData = {
+        // options: optionsIdList,
+        quantityMinimum: req.body.quantityMinimum,
+        quantityMaximum: req.body.quantityMaximum,
+        title: req.body.title,
+      }
+      var createNewAddOnDataSuccess = await db.orderAddon(createNewAddOnData);
+      await createNewAddOnDataSuccess.save();
+      // }
+      if (createNewAddOnDataSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          createNewAddOnDataSuccess
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  createVariantSave: async (req, res) => {
+    try {
+      var createVariantOptionsData = {
+        title: req.body.title,
+        itemId: req.body.itemId,
+      }
+      var createVariantOptionsDataSuccess = await db.variationOption(createVariantOptionsData);
+      await createVariantOptionsDataSuccess.save();
+      if (createVariantOptionsDataSuccess) {
+        var createVariantData = {
+          title: req.body.title,
+          variationOptionId: createVariantOptionsDataSuccess._id,
+          additionalPrice: req.body.price
+        }
+        var createVariantDataSuccess = await db.variationValues(createVariantData);
+        await createVariantDataSuccess.save();
+      }
+      var addNewVariend = JSON.parse(req.body.addNewVariend);
+      if (addNewVariend.length > 0) {
+        for (var i = 0; i < addNewVariend.length; i++) {
+          var newVariantOptionsData = {
+            title: addNewVariend[i].variationOptionTitle,
+            itemId: req.body.itemId,
+          }
+          var newVariantOptionsDataSuccess = await db.variationOption(newVariantOptionsData);
+          await newVariantOptionsDataSuccess.save();
+          if (newVariantOptionsDataSuccess) {
+            var newVariantData = {
+              title: addNewVariend[i].variationOptionTitle,
+              variationOptionId: newVariantOptionsDataSuccess._id,
+              additionalPrice: addNewVariend[i].additionalPrice,
+            }
+            var newVariantDataSuccess = await db.variationValues(newVariantData);
+            await newVariantDataSuccess.save();
+          }
+
+        }
+      }
+      if (newVariantDataSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          newVariantDataSuccess
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  saveItemDetailsNew: async (req, res) => {
+    try {
+      var itemDetailsData = JSON.parse(req.body.itemDetailsData)
+      var allItemRelatedId = JSON.parse(req.body.allItemRelatedId)
+      // var createVariantGroupData = JSON.parse(req.body.createVariantGroupData)
+      var thaliFood;
+      if (itemDetailsData.thaliFood == 'Yes') {
+        thaliFood = true;
+      } else {
+        thaliFood = false;
+      }
+      var i = 0;
+      var foodImage = [];
       var imageArray = req.files;
-      var k = 0;
-      if (imageArray["uploadImages"]) {
-        imageArray["uploadImages"].forEach(async (img) => {
+
+      if (imageArray["foodImage"]) {
+        imageArray["foodImage"].forEach(async (img) => {
           if (
             img["mimetype"] == "image/jpeg" ||
             img["mimetype"] == "image/png"
           ) {
-            uploadImages.push({
+            foodImage.push({
               Image: img["path"],
               filename: img["filename"],
             });
-            k++;
+            i++;
           } else {
             sendResponse.to_user(
               res,
@@ -2015,73 +768,294 @@ if(req.body.sellingPrice>0){
           }
         });
       }
+      var priceAfterDiscount = await itemPriceDiscountCommon.customFilterMethod(
+        itemDetailsData.price, itemDetailsData.discountPercentage,
 
-      const data = {
-        name: req.body.name,
-        description: req.body.description,
-        phone: req.body.phone,
-        mobile:req.body.phone,
-        country: country,
-        carrierImage:uploadImages,
-        city: city,
-        state: state,
-        email:req.body.email, 
-        line1:req.body.line1,
-        line2:req.body.line2,
-      };
-      var carrier = new db.carrier(data);
-      await carrier.save();
-       sendResponse.to_user(
-        res,
-        200,
-        null,
-        "Your carrier added successfully",
-        carrier
-      );
-    } catch (e) {
-      console.log("err====", e);
-      sendResponse.to_user(res, 400, e, "Something went wrong");
-    }
-  },
-  getCarrier: async (req, res) => {
-    try {
-      var obj = await db.carrier.find({});
-      if (obj != "") {
-        sendResponse.to_user(res, 200, null, "Content get successfully", obj);
+      )
+
+      var ItemDetailsData = {
+        title: itemDetailsData.itemName,
+        // item: itemDetailsData.food,
+        description: itemDetailsData.itemDescription,
+        image: foodImage[0].Image,
+        price: itemDetailsData.price ? itemDetailsData.price : 0,
+        priceAfterDiscount: priceAfterDiscount,
+        discountPercentage: itemDetailsData.discountPercentage,
+        preparationTime: itemDetailsData.preparationTime,
+        typeOfFood: itemDetailsData.typeOfFood,
+        thaliFood: thaliFood,
+        // packaging: itemDetailsData.packaging ? itemDetailsData.packaging : 0,
+        isActive: itemDetailsData.isActive,
+        restaurantId: req.body.restaurantId,//'64f30312468856e952ab7376',
+        // variation: createVariantGroupDataSuccess._id
+      }
+      var itemDataSuccess = await db.item(ItemDetailsData);
+      await itemDataSuccess.save();
+
+      if (itemDataSuccess) {
+        var itemCategoriesData = {
+          categoryId: allItemRelatedId.categoryId,//categoryDataSuccess._id,
+          subCategoryId: allItemRelatedId.subCategoryId
+          // subCategoryId: success._id,
+        }
+        var itemCategoriesUpdateData = {
+          itemId: itemDataSuccess._id,
+          categoryId: allItemRelatedId.categoryId,//categoryDataSuccess._id,
+          subCategoryId: allItemRelatedId.subCategoryId//subCategoryDataSuccess._id,
+
+        }
+
+        var findItemExitOrNot = await db.itemCategories.findOne(itemCategoriesData)
+
+        if (findItemExitOrNot.itemId) {
+          var itemSuccess = await db.itemCategories(itemCategoriesUpdateData);
+          await itemSuccess.save();
+        } else {
+          var itemSuccess = await db.itemCategories.findOneAndUpdate(itemCategoriesData, itemCategoriesUpdateData);
+        }
+
+      }
+
+      if (itemSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          itemSuccess
+        );
       } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", contactUs);
       }
     } catch (e) {
+      console.log(e);
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  updateCarrier: async (req, res) => {
+  saveItemDetails: async (req, res) => {
     try {
-      const filter = { _id: req.body.Id };
-     
+      var categoryDetailsData = JSON.parse(req.body.categoryDetailsData);
+      var subCategoryDetailsData = JSON.parse(req.body.subCategoryDetailsData)
+      var itemListDetailsData = JSON.parse(req.body.itemListDetailsData)
+      var itemDetailsData = JSON.parse(req.body.itemDetailsData)
+      var allItemRelatedId = JSON.parse(req.body.allItemRelatedId)
+      // var createVariantGroupData = JSON.parse(req.body.createVariantGroupData)
+      var thaliFood;
+      if (itemDetailsData.thaliFood == 'Yes') {
+        thaliFood = true;
+      } else {
+        thaliFood = false;
+      }
+
+      var i = 0;
+      var foodImage = [];
+      var imageArray = req.files;
+
+      if (imageArray["foodImage"]) {
+        imageArray["foodImage"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            foodImage.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var newItemAddedOnly = 0
+      var newSubCategoryAddedOnly = 0
+      if ((subCategoryDetailsData == '' || subCategoryDetailsData == 'null' || subCategoryDetailsData == '{}' || subCategoryDetailsData == null) && (categoryDetailsData == '' || categoryDetailsData == 'null' || categoryDetailsData == '{}' || categoryDetailsData == null)) {
+
+        var itemCategoryFind = await db.itemCategories.findOne({ subCategoryId: allItemRelatedId.subCategoryId })
+        var subCategoryId = itemCategoryFind.subCategoryId;
+        newItemAddedOnly = 1
+      } else if ((categoryDetailsData == '' || categoryDetailsData == 'null' || categoryDetailsData == '{}' || categoryDetailsData == null) && (subCategoryDetailsData != '' || subCategoryDetailsData != 'null' || subCategoryDetailsData != '{}' || subCategoryDetailsData != null)) {
+        var itemCategoryFind = await db.itemCategories.findOne({ subCategoryId: allItemRelatedId.subCategoryId })
+        var categoryId = itemCategoryFind.categoryId;
+        newSubCategoryAddedOnly = 1
+      } else {
+        var categoryData = {
+          title: categoryDetailsData.title,//beneficiaryDetails.profilePicture,
+          isActive: true,
+        }
+        var categoryDataSuccess = await db.category(categoryData);
+        await categoryDataSuccess.save();
+        var categoryId = categoryDataSuccess._id;
+        if (categoryDataSuccess) {
+          var subCategoryData = {
+            title: subCategoryDetailsData.title,//beneficiaryDetails.profilePicture,
+            isActive: true,
+          }
+          var subCategoryDataSuccess = await db.subCategory(subCategoryData);
+          await subCategoryDataSuccess.save();
+          var subCategoryId = subCategoryDataSuccess._id;
+        }
+      }
+      if (newSubCategoryAddedOnly == 1) {
+        var subCategoryData = {
+          title: subCategoryDetailsData.title,//beneficiaryDetails.profilePicture,
+          isActive: true,
+        }
+        var subCategoryDataSuccess = await db.subCategory(subCategoryData);
+        await subCategoryDataSuccess.save();
+        var subCategoryId = subCategoryDataSuccess._id;
+      }
+
+
+
+      if (newItemAddedOnly == 1 || newSubCategoryAddedOnly == 1) {
+        //   var createVariantGroupData = {
+        //     title: createVariantGroupData.title,//beneficiaryDetails.profilePicture,
+        //     price: createVariantGroupData.additionalPrice,
+        //   }
+        //   var createVariantGroupDataSuccess = await db.variation(createVariantGroupData);
+        //   await createVariantGroupDataSuccess.save();
+        // }
+        // if (createVariantGroupDataSuccess) {
+        var ItemDetailsData = {
+          title: itemListDetailsData.title,
+          item: itemDetailsData.food,
+          description: itemDetailsData.itemDescription,
+          image: foodImage[0].Image,
+          price: itemDetailsData.price ? itemDetailsData.price : 0,
+          discountPercentage: itemDetailsData.discountPercentage,
+          preparationTime: itemDetailsData.preparationTime,
+          typeOfFood: itemDetailsData.typeOfFood,
+          thaliFood: thaliFood,
+          // packaging: itemDetailsData.packaging ? itemDetailsData.packaging : 0,
+          isActive: true,
+          restaurantId: req.body.restaurantId,//'64f30312468856e952ab7376',
+          // variation: createVariantGroupDataSuccess._id
+        }
+        var itemDataSuccess = await db.item(ItemDetailsData);
+        await itemDataSuccess.save();
+      } else {
+        var ItemDetailsData = {
+          title: itemListDetailsData.title,
+          item: itemDetailsData.food,
+          description: itemDetailsData.itemDescription,
+          image: foodImage[0].Image,
+          price: itemDetailsData.price ? itemDetailsData.price : 0,
+          discountPercentage: itemDetailsData.discountPercentage,
+          preparationTime: itemDetailsData.preparationTime,
+          typeOfFood: itemDetailsData.typeOfFood,
+          thaliFood: thaliFood,
+          // packaging: itemDetailsData.packaging ? itemDetailsData.packaging : 0,
+          isActive: true,
+          restaurantId: req.body.restaurantId,//'64f30312468856e952ab7376',
+          // variation: createVariantGroupDataSuccess._id
+        }
+        var itemDataSuccess = await db.item(ItemDetailsData);
+        await itemDataSuccess.save();
+      }
+      if (itemDataSuccess) {
+        var itemCategoriesData = {
+          itemId: itemDataSuccess._id,
+          categoryId: categoryId,//categoryDataSuccess._id,
+          subCategoryId: subCategoryId//subCategoryDataSuccess._id,
+
+        }
+        var itemCategoriesSuccess = await db.itemCategories(itemCategoriesData);
+        await itemCategoriesSuccess.save();
+      }
+
+      if (itemCategoriesSuccess) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          itemCategoriesSuccess
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", contactUs);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateItemDetails: async (req, res) => {
+    try {
+      var foodImage = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      var thaliFood;
+      if (req.body.thaliFood == 'Yes') {
+        thaliFood = true;
+      } else {
+        thaliFood = false;
+      }
+
+      if (imageArray["foodImage"]) {
+        imageArray["foodImage"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            foodImage.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var priceAfterDiscount = await itemPriceDiscountCommon.customFilterMethod(
+        req.body.price, req.body.discountPercentage,
+
+      )
+
+      const filter = { _id: req.body.itemId };
       const update = {
-        name: req.body.name,
-        description: req.body.description,
-        // productImage: uploadImages,//req.file.path,
-        phone: req.body.phone,
-        // mobile: req.body.mobile,
-        email: req.body.email,
-        country: JSON.parse(req.body.country),
-        city: JSON.parse(req.body.city),
-        state: JSON.parse(req.body.state),
-        line1: req.body.line1,
-        line2: req.body.line2,
-      
+        title: req.body.title,
+        price: req.body.price,
+        priceAfterDiscount: priceAfterDiscount,
+        description: req.body.itemDescription,
+        image: filePath,
+        discountPercentage: req.body.discountPercentage,
+        preparationTime: req.body.preparationTime,
+        typeOfFood: req.body.typeOfFood,
+        isActive: req.body.isActive,
+        thaliFood: thaliFood,
       };
-      var success = await db.carrier.findByIdAndUpdate(filter, update, {
+      var success = await db.item.findByIdAndUpdate(filter, update, {
         new: true,
       });
+
+      var itemCategoriesUpdateData = {
+        categoryId: req.body.categoryId,//categoryDataSuccess._id,
+        subCategoryId: req.body.subCategoryId//subCategoryDataSuccess._id,
+      }
+      var itemCategorySuccess = await db.itemCategories.findOneAndUpdate({ itemId: req.body.itemId }, itemCategoriesUpdateData);
+
+
+
       if (!success) {
         sendResponse.to_user(
           res,
           404,
           "DATA_NOT_FOUND",
-          "carrier not found with this Id",
+          "Item not found with this Id",
           null
         );
       } else {
@@ -2089,7 +1063,7 @@ if(req.body.sellingPrice>0){
           res,
           200,
           null,
-          "Carrier updated successfully ",
+          "Item updated successfully ",
           success
         );
       }
@@ -2097,24 +1071,4978 @@ if(req.body.sellingPrice>0){
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  deleteCarrier: async (req, res) => {
+  getItemsListNew: async (req, res) => {
     try {
-      var success = await db.carrier.findByIdAndRemove({
-        _id: req.query.Id,
+      var filter = {
+        $or: [
+          {
+            isActive: true,
+          },
+          {
+            status: false,
+          },
+        ],
+        isActive: true,
+      };
+      var options = {
+        populate: [
+          {
+            path: "categoryId",
+            select: [
+              "title",
+              "index",
+              "isActive",
+            ],
+          },
+          {
+            path: "subCategoryId",
+            select: [
+              "title",
+              "index",
+              "isActive",
+            ],
+          },
+          {
+            path: "itemId",
+            select: [
+              "title",
+              "description",
+              "image",
+              "variation",
+              "index",
+              "isActive",
+              "thaliFood",
+              "preparationTime"
+            ],
+          },
+        ],
+        lean: true,
+        page: parseInt(req.query.page) || 1,
+        limit: 20,
+        sort: { createdAt: -1 },
+      };
+      var obj = await db.itemCategories.paginate(filter, options);
+      if (obj.docs != "") {
+        var findFromDBList = obj.docs;
+        var categoryWithSubCategoryListData = [];
+        var itemListData = [];
+        var finalList = [];
+        findFromDBList.forEach(list => {
+          for (var i = 0; i < categoryWithSubCategoryListData.length; i++) {
+            if (categoryWithSubCategoryListData._id != list.categoryId._id) {
+              categoryWithSubCategoryListData.push({
+                _id: list.categoryId._id,
+                title: list.categoryId.title,
+                subCategoryList: [
+                  {
+                    _id: list.subCategoryId._id,
+                    title: list.subCategoryId.title,
+                    expandable: false,
+                    level: 1,
+                  },
+                  {
+                    title: 'add new sub-category',
+                    expandable: false,
+                    level: 1,
+                    isButton: true
+                  }
+                ],
+                expandable: true,
+                level: 0,
+              })
+            }
+          }
+
+          itemListData.push({
+            _id: list.itemId._id,
+            subCategoryId: list.subCategoryId._id,
+            title: list.itemId.title,
+            expandable: false,
+            level: 1,
+          })
+        });
+        finalList.push(categoryWithSubCategoryListData, itemListData)
+
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          finalList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", finalList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemsList: async (req, res) => {
+    try {
+      const option = { userId: req.body.userId };
+      var favourite = await db.favourite.find(option);
+
+      var filter = {
+        // "itemId.restaurantId": mongoose.Types.ObjectId(req.body.restaurantId),
+        isActive: true,
+      };
+      var options = {
+        populate: [
+          {
+            path: "categoryId",
+            select: [
+              "title",
+              "index",
+              "isActive",
+            ],
+          },
+          {
+            path: "subCategoryId",
+            select: [
+              "title",
+              "index",
+              "isActive",
+            ],
+          },
+          {
+            path: "itemId",
+            select: [
+              "title",
+              "description",
+              "image",
+              "variation",
+              "index",
+              "isActive",
+              "price",
+              "restaurantId",
+              "totalAveargeReview",
+              "thaliFood",
+              "preparationTime"
+            ],
+          },
+        ],
+        lean: true,
+        page: parseInt(req.query.page) || 1,
+        limit: 20,
+        sort: { createdAt: -1 },
+      };
+      var obj = await db.itemCategories.paginate(filter, options);
+      if (obj.docs != "") {
+        var findFromDBList = obj.docs;
+        var categoryWithSubCategoryListData = [];
+        var itemListData = [];
+        var finalList = [];
+        // findFromDBList.forEach(list => {
+        for (var i = 0; i < findFromDBList.length; i++) {
+          var categoryFilter = loadDashItemFilter.filter(categoryWithSubCategoryListData, x => x._id === findFromDBList[i].categoryId._id);
+          var subCategoryFilter = loadDashItemFilter.filter(categoryWithSubCategoryListData, x => x._id === findFromDBList[i].subCategoryId._id);
+          var restaurantName = await db.restaurant.findById({ _id: findFromDBList[i].itemId.restaurantId });
+          if (restaurantName) {
+            categoryWithSubCategoryListData.push(
+              {
+                _id: findFromDBList[i].categoryId._id,
+                title: findFromDBList[i].categoryId.title,
+                expandable: true,
+                level: 0,
+              },
+              {
+                _id: findFromDBList[i].subCategoryId._id,
+                title: findFromDBList[i].subCategoryId.title,
+                expandable: false,
+                level: 1,
+              },
+              {
+                title: 'add new sub-category',
+                expandable: false,
+                level: 1,
+                isButton: true
+              })
+
+            itemListData.push({
+              _id: findFromDBList[i].itemId._id,
+              subCategoryId: findFromDBList[i].subCategoryId._id,
+              title: findFromDBList[i].itemId.title,
+              description: findFromDBList[i].itemId.description,
+              price: findFromDBList[i].itemId.price,
+              image: findFromDBList[i].itemId.image,
+              restaurantName: restaurantName.name,
+              totalAveargeReview: findFromDBList[i].itemId.totalAveargeReview,
+              expandable: false,
+              level: 1,
+            })
+          }
+
+        }
+        for await (const file of itemListData) {
+
+
+
+          for (fav of favourite) {
+            if (fav["itemId"].toString() == file["_id"].toString()) {
+              file["favouriteStatus"] = 1;
+            }
+            // else{
+            //   file["favouriteStatus"] = 0;
+
+            // }
+          }
+
+        }
+        // if (categoryFilter.length>0 && subCategoryFilter.length==0) {
+        //   categoryWithSubCategoryListData.push(
+        //     {
+        //       _id: list.subCategoryId._id,
+        //       title: list.subCategoryId.title,
+        //       expandable: false,
+        //       level: 1,
+        //     },
+        //     {
+        //       title: 'add new sub-category',
+        //       expandable: false,
+        //       level: 1,
+        //       isButton: true
+        //     })
+        // } else if (subCategoryFilter.length>0) {
+        //   categoryWithSubCategoryListData.push(
+        //     {
+        //       title: 'add new sub-category',
+        //       expandable: false,
+        //       level: 1,
+        //       isButton: true
+        //     })
+        // }
+        // else if(categoryFilter.length==0 && subCategoryFilter.length==0){
+        //   categoryWithSubCategoryListData.push({
+        //     _id: list.categoryId._id,
+        //     title: list.categoryId.title,
+        //     expandable: true,
+        //     level: 0,
+        //   },
+        //   {
+        //     _id: list.subCategoryId._id,
+        //     title: list.subCategoryId.title,
+        //     expandable: false,
+        //     level: 1,
+        //   })
+        // }
+
+
+        // });
+
+        //   for(var i=0;i<categoryWithSubCategoryListData.length;i++){
+        //     if(categoryWithSubCategoryListData[i]._id==list.categoryId._id){
+        //       categoryWithSubCategoryListData.splice(i, 0); 
+
+        //   }
+        // }
+        categoryWithSubCategoryListData.push(
+          {
+            title: 'add new sub-category',
+            expandable: false,
+            level: 1,
+            isButton: true
+          })
+        finalList.push(categoryWithSubCategoryListData, itemListData)
+
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          finalList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", finalList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemsAvailableList: async (req, res) => {
+    try {
+      var filter = {
+        "restaurantId": req.body.restaurantId,
+      };
+      var getItemFind = await db.item.find(filter);
+      var categoryList = [];
+      var itemListId = [];
+      var finalList = [];
+      for (var i = 0; i < getItemFind.length; i++) {
+        itemListId.push(getItemFind[i]._id)
+      }
+      // var obj_ids = itemListId.map(function(_id) { return ObjectId(_id); });
+      // var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } })
+      var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+        path: "categoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "subCategoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "itemId",
+        select: [
+          "title",
+          "description",
+          "image",
+          "variation",
+          "index",
+          "isActive",
+          "price",
+          "thaliFood",
+          "preparationTime"
+        ],
+      });
+      for (var p = 0; p < findFromItemCategoryList.length; p++) {
+        var categoryFilter = loadDashItemFilter.filter(finalList, x => x.categoryId._id === findFromItemCategoryList[p].categoryId._id);
+        if (categoryFilter == 0) {
+          finalList.push(findFromItemCategoryList[p])
+        }
+      }
+
+      if (finalList.length > 0) {
+        sendResponse.to_user(res, 200, null, "get successfully", finalList);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", finalList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  categoryToggleChecked: async (req, res) => {
+    console.log("raja");
+    try {
+      const filter = {
+        _id: req.body.id,
+      };
+      const updated = {
+        isActive: req.body.isActive
+      };
+      var success = await db.category.findOneAndUpdate(filter, updated);
+      if (success.isActive == false) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Enabled",
+          success
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Disabled",
+          success
+        );
+      }
+
+    } catch (e) {
+      console.log(e)
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  subCategoryToggleChanged: async (req, res) => {
+    console.log("raja");
+    try {
+      const filter = {
+        _id: req.body.id,
+      };
+      const updated = {
+        isActive: req.body.isActive
+      };
+      var success = await db.subCategory.findOneAndUpdate(filter, updated);
+      if (success.isActive == false) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Enabled",
+          success
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Disabled",
+          success
+        );
+      }
+
+    } catch (e) {
+      console.log(e)
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  itemListToggleChanged: async (req, res) => {
+    console.log("raja");
+    try {
+      const filter = {
+        _id: req.body.id,
+      };
+      const updated = {
+        isActive: req.body.isActive
+      };
+      var success = await db.item.findOneAndUpdate(filter, updated);
+      if (success.isActive == false) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Enabled",
+          success
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Disabled",
+          success
+        );
+      }
+
+    } catch (e) {
+      console.log(e)
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  itemListNameUpdated: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        title: req.body.title,
+      };
+      var success = await db.item.findByIdAndUpdate(filter, update, {
+        new: true,
       });
       if (!success) {
         sendResponse.to_user(
           res,
           404,
           "DATA_NOT_FOUND",
-          "About Not Found With Id",
+          "not found with this Id",
           null
         );
       } else {
-        sendResponse.to_user(res, 200, null, "Deleted", success);
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  categoryNameUpdated: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        title: req.body.title,
+      };
+      var success = await db.category.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  subCategoryNameUpdated: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        title: req.body.title,
+      };
+      var success = await db.subCategory.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  // ADD FAQ API
+  addFaq: async (req, res) => {
+    try {
+      var condition = {
+        question: req.body.question,
+        answer: req.body.answer,
+        userType: req.body.userType,
+      };
+      var success = await db.faq.findOne({
+        question: req.body.question,
+        userType: req.body.userType,
+      });
+      if (success) {
+        sendResponse.to_user(res, 200, "Question is already exist", null);
+      } else {
+        var adminFaq = new db.faq(condition);
+        await adminFaq.save();
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Faq saved successfully",
+          adminFaq
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  //GET FAQ
+
+  getFaq: async (req, res) => {
+    try {
+      if (req.query.userType == 'All') {
+        var getFaq = await db.faq.find({});
+      } else {
+        var getFaq = await db.faq.find({ userType: req.query.userType });
+      }
+      if (getFaq) {
+        sendResponse.to_user(res, 200, null, "Faq get successfully", getFaq);
+      } else {
+        sendResponse.to_user(res, 404, "Faq not found", " No List Found", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  //UPDATE FAQ
+  updateFaq: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        question: req.body.question,
+        answer: req.body.answer,
+        userType: req.body.userType,
+      };
+      var success = await db.faq.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Faq not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          " Faq updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  /////find faq bu id
+  findFaq: async (req, res) => {
+    try {
+      var findFaq = await db.faq.findById({ _id: req.query.Id });
+      if (findFaq) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Faq detail get successfully",
+          findFaq
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Faq Not Found from this Id",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  //DELETE FAQ
+  deleteFaq: async (req, res) => {
+    try {
+      var success = await db.faq.findByIdAndRemove(req.params.id);
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Faq not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Faq Deleted Successfully",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getResturantRelatedProduct: async (req, res) => {
+    try {
+      // let date = new Date();
+
+      // let hours = date.getHours();
+      // let minutes = date.getMinutes();
+
+      // // Check whether AM or PM
+      // let newformat = hours >= 12 ? 'PM' : 'AM';
+
+      // // Find current hour in AM-PM Format
+      // hours = hours % 12;
+
+      // // To display "0" as "12"
+      // hours = hours ? hours : 12;
+      // minutes = minutes < 10 ? '0' + minutes : minutes;
+
+      // var finalDateValue = hours + ':' + minutes + ' ' + newformat;
+      // var hour = hours;
+
+      var filterData = {
+        isActive: true,
+        status: 1,
+        _id: req.body.restaurantId,
+        $or: [
+          {
+            "city.name": {
+              $regex: ".*" + req.body.city + ".*",
+              $options: "si",
+            },
+          },
+
+        ],
+
+      }
+
+      var restaurantDetails = await db.restaurant.find(filterData);
+
+
+      // var openTimeInrest = restaurantDetails["openTime"].slice(0, 2);
+      // if (Number(hour) > Number(openTimeInrest)) {
+      //   restaurantDetails._doc["restaurantOpenFlag"] = 1;
+
+      // } else {
+      //   restaurantDetails._doc["restaurantOpenFlag"] = 0;
+
+      // }
+
+      if (req.body.type == 'Sub-Category') {
+        var restaurantDetails = await db.restaurant.find({ _id: req.body.restaurantId });
+        var getItemFind = await db.item.find({ restaurantId: req.body.restaurantId });
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        var findFromItemCategoryList = await db.itemCategories.find({ subCategoryId: req.body.subCategoryId, itemId: { $in: itemListId } }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "totalAveargeReview",
+            "discountPercentage",
+            "restaurantId",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "price",
+            "typeOfFood",
+            "thaliFood",
+            "preparationTime"
+          ],
+        });
+      } else {
+
+        if (req.body.typeOfFood == 'Veg' || req.body.typeOfFood == 'Non-Veg') {
+          var filter = {
+            "typeOfFood": req.body.typeOfFood,
+            "restaurantId": req.body.restaurantId,
+            $or: [
+              {
+                "title": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+              {
+                "description": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+            ]
+          };
+        } else {
+          var filter = {
+            "restaurantId": req.body.restaurantId,
+            $or: [
+              {
+                "title": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+              {
+                "description": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+            ]
+          };
+        }
+
+        var getItemFind = await db.item.find(filter);
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        // var obj_ids = itemListId.map(function(_id) { return ObjectId(_id); });
+        // var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } })
+        var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "totalAveargeReview",
+            "discountPercentage",
+            "restaurantId",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "price",
+            "typeOfFood",
+            "thaliFood",
+            "preparationTime"
+          ],
+        });
+      }
+
+
+
+
+      // var itemData = await db.item
+      //   .find({
+      //     restaurantId: req.query._id,
+      //   }).populate({
+      //     path: "restaurantId",
+      //     select: [
+      //       "name",
+      //       "image",
+      //       "address",
+      //       "location",
+      //       "area",
+      //     ],
+      //   })
+      var SubCategoryLst = [];
+      if (findFromItemCategoryList.length > 0 && req.body.searchKeyword == '') {
+        // for (var j = 0; j < findFromItemCategoryList.length; j++) {
+        //   SubCategoryLst.push(findFromItemCategoryList[j].subCategoryId);
+        // }
+
+        var finalSubcategoryList = [];
+        for (var p = 0; p < findFromItemCategoryList.length; p++) {
+          if (findFromItemCategoryList[p].subCategoryId) {
+            if (p == 0) {
+              finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
+
+            }
+            var categoryFilter = loadDashItemFilter.filter(finalSubcategoryList, x => x._id === findFromItemCategoryList[p].subCategoryId._id);
+          }
+
+          if (categoryFilter == 0) {
+            finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
+          }
+        }
+
+
+      } else {
+        var getItemFind = await db.item.find({ "restaurantId": req.body.restaurantId });
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        var subCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        });
+        // for (var j = 0; j < subCategoryList.length; j++) {
+        //   SubCategoryLst.push(subCategoryList[j].subCategoryId);
+        // }
+        var finalSubcategoryList = [];
+        for (var p = 0; p < subCategoryList.length; p++) {
+          if (subCategoryList[p].subCategoryId) {
+            if (p == 0) {
+              finalSubcategoryList.push(subCategoryList[p].subCategoryId)
+
+            }
+            var categoryFilter = loadDashItemFilter.filter(finalSubcategoryList, x => x._id === subCategoryList[p].subCategoryId._id);
+          }
+
+          if (categoryFilter == 0) {
+            finalSubcategoryList.push(subCategoryList[p].subCategoryId)
+          }
+        }
+
+
+      }
+
+      if (findFromItemCategoryList != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", {
+          restaurantDetails: restaurantDetails,
+          itemDetils: findFromItemCategoryList,
+          subCategoryList: finalSubcategoryList,
+        });
+        // sendResponse.to_user(
+        //   res,
+        //   200,
+        //   null,
+        //   "get successfully",
+        //   findFromItemCategoryList
+        // );
+      } else {
+        sendResponse.to_user(res, 200, null, "No Data available", {
+          restaurantDetails: restaurantDetails,
+          itemDetils: findFromItemCategoryList,
+          subCategoryList: SubCategoryLst,
+        });
       }
     } catch (e) {
       console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemListInCategoryId: async (req, res) => {
+    try {
+      var itemData = await db.itemCategories
+        .find({
+          categoryId: req.query._id,
+        }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "thaliFood",
+            "preparationTime"
+          ],
+        })
+
+
+      if (itemData != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          itemData
+        );
+      } else {
+        sendResponse.to_user(res, 400, null, "No added group available", null);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addRecipes: async (req, res) => {
+    try {
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        status: 1,
+      };
+      var Recipes = new db.Recipes(data);
+      await Recipes.save();
+      if (Recipes) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          Recipes
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", Recipes);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getRecipesDetails: async (req, res) => {
+    try {
+      var obj = await db.Recipes.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateRecipes: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+      };
+      var success = await db.Recipes.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          " Recipes updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  findRecipes: async (req, res) => {
+    try {
+      var findRecipes = await db.Recipes.findById({ _id: req.query.Id });
+      if (findRecipes) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Recipes detail get successfully",
+          findRecipes
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes Not Found from this Id",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  deleteRecipes: async (req, res) => {
+    try {
+      var success = await db.Recipes.findByIdAndRemove(req.params.id);
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Recipes Deleted Successfully",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addCoupon: async (req, res) => {
+    try {
+      var couponExpirationDate = new Date(req.body.couponExpirationDate); //req.body.expiryTime
+      var condition = {
+        couponName: req.body.couponName,
+        status: 1,
+      };
+      data = {
+        couponName: req.body.couponName,
+        emailId: req.body.emailId,
+        discountPercentage: req.body.discountPercentage,
+        description: req.body.description,
+        // expiryTime: Date.now() + (req.body.expiryTime * 86,400)
+        couponExpirationDate: couponExpirationDate,
+      };
+      var success = await db.coupon.findOne(condition);
+      if (success) {
+        sendResponse.to_user(
+          res,
+          409,
+          "DATA_ALREADY_EXIST",
+          "Coupon already taken",
+          null
+        );
+      } else {
+        var obj = new db.coupon(data);
+        await obj.save();
+        sendResponse.to_user(res, 200, null, "Coupon added successfully", obj);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  forgotPassword: async (req, res) => {
+    try {
+      var condition = {
+        username: req.body.emailId,
+        // status: 1,
+      };
+      var userData = await db.restaurant.findOne(condition);
+      if (!userData) {
+        sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
+      } else {
+        var otpExpiryTime = 10
+        var now = Date.now();
+        var time =
+          now + otpExpiryTime * 60 * 1000; /24 hrs in ms/
+        var otpGen = random(999999, 111111); // random integer between 10 and 50
+        userData.otp = otpGen;
+        userData.otpExpireTime = time;
+        userData.verifyOtp = true;
+        await userData.save();
+        // var mailDbData = await db.plantRules.findOne({
+        //   typeCode: "gmail",
+        //   status: 1,
+        // });
+
+        var mailer = nodemailer.createTransport({
+          service: "gmail",//mailDbData.typeCode,
+          auth: {
+            user: "info@twamashrita.com",
+            pass: "rfvckszktcemicqo"
+
+          },
+        });
+        var email = {
+          // from: "info@5wh.com",
+          from: "Twamashrita Support<" + "info@twamashrita.org"/* mailDbData.emailId */ + ">",
+          to: req.body.emailId,
+          subject: "Account Recover Password",
+          text:
+            "Hey Please use the code" +
+            otpGen +
+            "It is only valid for " + otpExpiryTime +
+            " minutes.",
+          html:
+            "Dear " +
+            userData.name +
+            ",<br><br>" +
+            "We've received a password reset request from your account. If you did not make this request, please ignore this email.<br><br>" +
+            "Please reset your password by entering the 6-digit OTP given below, which is only valid for 10-minutes. Don't disclose the OTP with anybody for security reasons.<br><br> " +
+            "The One Time Password (OTP) is: <b>" +
+            otpGen +
+            "<br><br>" +
+            "Thanks and Regards,<br><br>Support Team<br>Twamashrita Food",
+        };
+        mailer.sendMail(email, function (err) {
+          if (err) {
+            sendResponse.to_user(
+              res,
+              400,
+              err,
+              "Please use valid email address"
+            );
+            // return;
+          } else {
+            console.log(res);
+            sendResponse.to_user(
+              res,
+              200,
+              null,
+              "OTP Sent to Your Email",
+              null
+            );
+          }
+        });
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getOtpTime: async (req, res) => {
+    try {
+      var emailOfUser = await db.restaurant.find({ username: req.query.id });
+      var optTime = emailOfUser[0].otpExpireTime;
+      if (emailOfUser != "") {
+        sendResponse.to_user(res, 200, null, "user get successfully", optTime);
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          "NO_CONTENT",
+          "No user Available",
+          null
+        );
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  //VERIFYOTP
+  verifyOtp: async (req, res) => {
+    try {
+      var condition = {
+        username: req.body.emailId,
+      };
+      var userData = await db.restaurant.findOne(condition);
+      if (!userData) {
+        sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
+      } else if (userData.otp != req.body.otp) {
+        sendResponse.to_user(res, 202, null, " Invalid OTP", null);
+      } else {
+        userData.verifyOtp = true;
+        await userData.save();
+
+        sendResponse.to_user(res, 200, null, "OTP verified successfully", null);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  resetPassword: async (req, res) => {
+    try {
+      if (req.body.newPassword == req.body.confirmPassword) {
+        var success = await db.restaurant.findOne({
+          username: req.body.emailId,
+          verifyOtp: true,
+        });
+        if (!success) {
+          sendResponse.to_user(res, 400, null, "Email ID doesn't Exist", null);
+        } else {
+          await db.restaurant.findOneAndUpdate(
+            {
+              username: req.body.emailId,
+            },
+            {
+              $set: {
+                password: req.body.newPassword,
+                verifyOtp: false,
+              },
+            },
+            { new: true }
+          );
+          sendResponse.to_user(
+            res,
+            200,
+            null,
+            "Password reset successfully!!",
+            null
+          );
+        }
+      } else {
+        sendResponse.to_user(
+          res,
+          400,
+          null,
+          "New password and confirm password don't match",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addFoodRule: async (req, res) => {
+    try {
+      var data = {
+        typeCode: req.body.typeCode,
+        Value: req.body.Value,
+        Unit: req.body.Unit,
+        description: req.body.description,
+      };
+      var foodRule = new db.foodRule(data);
+      await foodRule.save();
+      if (foodRule) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          foodRule
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", foodRule);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  createRestaurantDetails: async (req, res) => {
+    try {
+      var restaurantDetailsData = JSON.parse(req.body.restaurantDetailsData);
+      var fssaiDetailsData = JSON.parse(req.body.fssaiDetailsData)
+      var ownerAndLocationDetailsData = JSON.parse(req.body.ownerAndLocationDetailsData)
+      var GSTINPANDetailsData = JSON.parse(req.body.GSTINPANDetailsData)
+      var bankDetailsData = JSON.parse(req.body.bankDetailsData)
+
+      var restaurantFind = await db.restaurant.findOne({ username: ownerAndLocationDetailsData.invoicingEmailID })
+
+
+      if (restaurantFind) {
+        sendResponse.to_user(
+          res,
+          201,
+          null,
+          "Already Existed.",
+          restaurantFind
+        );
+
+      } else {
+
+        var i = 0;
+        var j = 0;
+        var k = 0;
+        var restaurantImage = [];
+        var imageArray = req.files;
+        var panDocUpload = [];
+        var bankPassbookUpload = []
+
+        if (imageArray["restaurantImage"]) {
+          imageArray["restaurantImage"].forEach(async (img) => {
+            if (
+              img["mimetype"] == "image/jpeg" ||
+              img["mimetype"] == "image/png"
+            ) {
+              restaurantImage.push({
+                Image: img["path"],
+                filename: img["filename"],
+              });
+              i++;
+            } else {
+              sendResponse.to_user(
+                res,
+                400,
+                "File_type_Error",
+                "Please upload image file for image"
+              );
+            }
+          });
+        }
+
+        if (imageArray["panDocUpload"]) {
+          imageArray["panDocUpload"].forEach((txt) => {
+            if (txt["mimetype"] == "text/plain" ||
+              txt["mimetype"] ==
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+              txt["mimetype"] == "application/msword" ||
+              txt["mimetype"] == "application/pdf") {
+              panDocUpload.push({
+                text: txt["path"],
+                filename: imageArray.panDocUpload[0].originalname,
+                fileType: imageArray.panDocUpload[0].mimetype,
+              });
+              j++;
+            } else {
+              sendResponse.to_user(
+                res,
+                400,
+                "File_type_Error",
+                "Please upload text,docs,excel,pdf file for text"
+              );
+            }
+          });
+        }
+        if (imageArray["bankPassbookUpload"]) {
+          imageArray["bankPassbookUpload"].forEach((txt) => {
+            if (txt["mimetype"] == "text/plain" ||
+              txt["mimetype"] ==
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+              txt["mimetype"] == "application/msword" ||
+              txt["mimetype"] == "application/pdf") {
+              bankPassbookUpload.push({
+                text: txt["path"],
+                filename: imageArray.bankPassbookUpload[0].originalname,
+                fileType: imageArray.bankPassbookUpload[0].mimetype,
+              });
+              k++;
+            } else {
+              sendResponse.to_user(
+                res,
+                400,
+                "File_type_Error",
+                "Please upload text,docs,excel,pdf file for text"
+              );
+            }
+          });
+        }
+
+
+
+        // start restaurant credential
+        var Password = generator.generate({
+          length: 8,
+          numbers: true,
+        });
+        var restaurantPwd = Password;//'Raj@123$';
+        var restaurantEmail = ownerAndLocationDetailsData.invoicingEmailID;
+        var restaurantName = restaurantDetailsData.restaurantName;
+
+        var advanceBookingAvailable;
+        if (restaurantDetailsData.advanceBookingAvailable == 'Yes') {
+          advanceBookingAvailable = true;
+        } else {
+          advanceBookingAvailable = false;
+        }
+
+        var openTime = ownerAndLocationDetailsData.opensTimeAt.slice(0, 2)
+        var closeTime = ownerAndLocationDetailsData.closesTimeAt.slice(0, 2)
+
+        if (openTime > 12) {
+          var hourTime = openTime - 12//12 hour format
+          var finalOpenTime = ownerAndLocationDetailsData.opensTimeAt + ' ' + 'PM';
+
+        } else {
+          var finalOpenTime = ownerAndLocationDetailsData.opensTimeAt + ' ' + 'AM';
+        }
+        if (closeTime > 12) {
+          var hourTime = closeTime - 12//12 hour format
+          var finalCloseTime = ownerAndLocationDetailsData.closesTimeAt + ' ' + 'PM';
+        } else {
+          var finalCloseTime = ownerAndLocationDetailsData.closesTimeAt + ' ' + 'AM';
+        }
+
+        var locationData = {
+          // address: restaurantDetailsData.areaName,
+          latitude: ownerAndLocationDetailsData.latitude,
+          longitude: ownerAndLocationDetailsData.longitude,
+
+        }
+        var pointDataSuccess = await db.point({ coordinates: locationData });
+        await pointDataSuccess.save();
+
+        if (pointDataSuccess) {
+          var restaurantDetailData = {
+            // address: restaurantDetailsData.areaName,postalCode
+            name: restaurantDetailsData.restaurantName,
+            mobileNumber: restaurantDetailsData.mobileNumber,
+            image: restaurantImage[0].Image,
+            area: JSON.parse(restaurantDetailsData.areaName),
+            state: JSON.parse(restaurantDetailsData.state),
+            city: JSON.parse(restaurantDetailsData.city),
+            address: ownerAndLocationDetailsData.address,
+            password: restaurantPwd,
+            username: restaurantEmail,
+            openTime: finalOpenTime,
+            closeTime: finalCloseTime,
+            location: pointDataSuccess._id,
+            advanceBookingAvailable: advanceBookingAvailable,
+            postalCode: ownerAndLocationDetailsData.postalCode
+          }
+          var restaurantDetailDataSuccess = await db.restaurant(restaurantDetailData);
+          await restaurantDetailDataSuccess.save();
+        }
+        if (restaurantDetailDataSuccess) {
+
+          //////End/////////
+          var fssaiDetailsData = {
+            restaurantId: restaurantDetailDataSuccess._id,
+            registrationNumber: fssaiDetailsData.fssaiRegistrationNumber,
+            licenseType: fssaiDetailsData.fssaiLicenseType,
+            firmName: fssaiDetailsData.fssaiFirmName,
+            address: fssaiDetailsData.fssaiAddress,
+            expiryDt: fssaiDetailsData.fssaiExpirationDate,
+
+          }
+          var fssaiDetailsDataSuccess = await db.fssaiDetails(fssaiDetailsData);
+          await fssaiDetailsDataSuccess.save();
+        }
+        if (fssaiDetailsDataSuccess) {
+          var managerDetails = {
+            managerName: ownerAndLocationDetailsData.managerName,
+            managerEmail: ownerAndLocationDetailsData.managerEmail,
+            managerNumber: ownerAndLocationDetailsData.managerNumber,
+
+          }
+          var managerDataSuccess = await db.manager(managerDetails);
+          await managerDataSuccess.save();
+        }
+        if (managerDataSuccess) {
+
+          var ownerDataDetails = {
+            ownerName: ownerAndLocationDetailsData.managerName,
+            ownerEmail: restaurantEmail,
+            ownerNumber: ownerAndLocationDetailsData.managerNumber,
+            email: restaurantEmail,
+            userType: ownerAndLocationDetailsData.ownerOrManagerType,
+            restaurants: restaurantDetailDataSuccess._id,
+            isManagerOwnerSame: ownerAndLocationDetailsData.isManagerAndTheOwnerTheSame,
+            wantToGetUpdatesViaWhatsApp: ownerAndLocationDetailsData.wantToGetUpdatesViaWhatsApp,
+            whatsAppNumber: ownerAndLocationDetailsData.whatsAppNumber
+          }
+
+          var ownerDataSuccess = await db.ownerData(ownerDataDetails);
+          await ownerDataSuccess.save();
+
+
+          var operationHourDetails = {
+            monDay: ownerAndLocationDetailsData.monDay,
+            tuesDay: ownerAndLocationDetailsData.tuesDay,
+            wednesDay: ownerAndLocationDetailsData.wednesDay,
+            thursDay: ownerAndLocationDetailsData.thursDay,
+            friday: ownerAndLocationDetailsData.friday,
+            saturDay: ownerAndLocationDetailsData.saturDay,
+            sunDay: ownerAndLocationDetailsData.sunDay,
+
+          }
+          var operationHourDataSuccess = await db.weekDays(operationHourDetails);
+          await operationHourDataSuccess.save();
+        }
+
+        if (operationHourDataSuccess) {
+          var fileStorageDataValue = {
+            // fileCategory: GSTINPANDetailsData.panDocUploadType,
+            fileType: panDocUpload[0].fileType,
+            fileName: panDocUpload[0].filename,
+            filePath: panDocUpload[0].text
+          }
+          var fileStorageDataSuccess = await db.fileStorage(fileStorageDataValue);
+          await fileStorageDataSuccess.save();
+
+
+          var GSTINPANDetailsDataValue = {
+            gstCategory: GSTINPANDetailsData.gstCategory,
+            pan: GSTINPANDetailsData.panNumber,
+            ownerId: ownerDataSuccess._id,
+            fileInfo: fileStorageDataSuccess._id
+          }
+          var GSTINPANDetailsDataSuccess = await db.gstPanDetails(GSTINPANDetailsDataValue);
+          await GSTINPANDetailsDataSuccess.save();
+        }
+
+        if (GSTINPANDetailsDataSuccess) {
+
+          var bankPassbookFileStorageDataValue = {
+            // fileCategory: bankPassbookUpload[0].fileType,
+            fileType: bankPassbookUpload[0].fileType,
+            fileName: bankPassbookUpload[0].filename,
+            filePath: bankPassbookUpload[0].text
+          }
+          var bankPassbookFileStorageDataSuccess = await db.fileStorage(bankPassbookFileStorageDataValue);
+          await bankPassbookFileStorageDataSuccess.save();
+
+          var bankDetailsDataValue = {
+            restaurantId: restaurantDetailDataSuccess._id,
+            beneficiaryName: bankDetailsData.beneficiaryName,
+            accountNo: bankDetailsData.bankAccountNumber,
+            accountType: bankDetailsData.selectAccountType,
+            ifscCode: bankDetailsData.bankIFSCCode,
+            fileInfo: bankPassbookFileStorageDataSuccess._id
+
+          }
+          var bankDetailsDataSuccess = await db.bankDetails(bankDetailsDataValue);
+          await bankDetailsDataSuccess.save();
+        }
+
+        if (bankDetailsDataSuccess) {
+          var mailer = nodemailer.createTransport({
+            service: "gmail",//mailDbData.typeCode,
+            auth: {
+              user: "info@twamashrita.com",
+              pass: "rfvckszktcemicqo"
+              // user: "info@twamashrita.org",//mailDbData.emailId,
+              // pass: "iakoztjtlpydrfzd"//encryptDecrypt.decrypt(mailDbData.password),
+            },
+          });
+          var email = {
+            // from: "info@5wh.com",
+            from: "Twamashrita Support<" + "info@twamashrita.org"/* mailDbData.emailId */ + ">",
+            to: restaurantEmail,
+            subject: "Your Password",
+            text: "Your Password",
+            html:
+              "Dear " +
+              restaurantName +
+              ",<br>" + "Your Email Id is " + restaurantEmail + "<br><br>" +
+              ",<br>" + "Your One Time Password is " + restaurantPwd + " which you need to change in after login then go to the my profile page and changed your password.<br><br>" +
+              "Thanks and Regards,<br>Twamashrita Food.",
+          };
+          mailer.sendMail(email, function (err) {
+            if (err) {
+              sendResponse.to_user(
+                res,
+                400,
+                err,
+                "incorrect email."
+              );
+            } else {
+              console.log(res);
+
+              sendResponse.to_user(
+                res,
+                200,
+                null,
+                restaurantDetailDataSuccess,
+                "Password Sent to Your Email Id"
+              );
+            }
+          });
+          // sendResponse.to_user(
+          //   res,
+          //   200,
+          //   null,
+          //   "Submitted",
+          //   bankDetailsDataSuccess
+          // );
+        } else {
+          sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", restaurantDetailDataSuccess);
+        }
+      }
+
+
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getCategory: async (req, res) => {
+    try {
+      var getCategory = await db.category.find({});
+      if (getCategory) {
+        sendResponse.to_user(res, 200, null, "get successfully", getCategory);
+      } else {
+        sendResponse.to_user(res, 404, "not found", " No List Found", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getSubCategory: async (req, res) => {
+    try {
+      var subCategoryData = await db.itemCategories
+        .find({
+          categoryId: req.query.categoryId,
+          subCategoryId: { $ne: null }
+        }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        })
+      // var finalList = [];
+      // for (var p = 0; p < subCategoryData.length; p++) {
+      //   if (subCategoryData[p].subCategoryId) {
+      //     var categoryFilter = loadDashItemFilter.filter(finalList, x => x.subCategoryId._id === subCategoryData[p].subCategoryId._id);
+      //   }
+
+      //   if (categoryFilter == 0) {
+      //     finalList.push(subCategoryData[p])
+      //   }
+      // }
+
+      var finalList = [];
+      for (var p = 0; p < subCategoryData.length; p++) {
+        if (subCategoryData[p].subCategoryId) {
+          if (p == 0) {
+            finalList.push(subCategoryData[p].subCategoryId)
+
+          }
+          var categoryFilter = loadDashItemFilter.filter(finalList, x => x._id === subCategoryData[p].subCategoryId._id);
+        }
+
+        if (categoryFilter == 0) {
+          finalList.push(subCategoryData[p].subCategoryId)
+        }
+      }
+
+      if (finalList.length > 0) {
+        sendResponse.to_user(res, 200, null, "get successfully", finalList);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", finalList);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  getSubCategoryList: async (req, res) => {
+    try {
+      var subCategoryData = await db.itemCategories
+        .find({
+          categoryId: req.query.categoryId,
+        }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "thaliFood",
+            "preparationTime"
+          ],
+        })
+
+
+      if (subCategoryData != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          subCategoryData
+        );
+      } else {
+        sendResponse.to_user(res, 400, null, "No added group available", null);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemCategoryList: async (req, res) => {
+    try {
+      var itemListData = await db.itemCategories
+        .find({
+          subCategoryId: req.query.subCategoryId,
+        }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "price",
+            "discountPercentage",
+            "preparationTime",
+            "typeOfFood",
+            "thaliFood",
+            "preparationTime"
+
+          ],
+        })
+
+
+      if (itemListData != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          itemListData
+        );
+      } else {
+        sendResponse.to_user(res, 400, null, "No added group available", null);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemsTestingList: async (req, res) => {
+    try {
+      var filter = {
+        "restaurantId": req.body.restaurantId,
+      };
+      var getItemFind = await db.item.find(filter);
+      var categoryList = [];
+      var itemListId = [];
+      var finalList = [];
+      for (var i = 0; i < getItemFind.length; i++) {
+        itemListId.push(getItemFind[i]._id)
+      }
+      // var obj_ids = itemListId.map(function(_id) { return ObjectId(_id); });
+      // var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } })
+      var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+        path: "categoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "subCategoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "itemId",
+        select: [
+          "title",
+          "description",
+          "image",
+          "variation",
+          "index",
+          "isActive",
+          "price",
+          "discountPercentage",
+          "preparationTime",
+          "typeOfFood",
+          "thaliFood",
+          "preparationTime"
+        ],
+      });
+
+      for (var p = 0; p < findFromItemCategoryList.length; p++) {
+        categoryList.push({
+          _id: findFromItemCategoryList[p].categoryId._id,
+          title: findFromItemCategoryList[p].categoryId.title,
+          expandable: true,
+          level: 0,
+        })
+      }
+      for (var i = 0; i < categoryList.length; i++) {
+        //Category Pushed.
+        finalList.push({
+          _id: categoryList[i]._id,
+          title: categoryList[i].title,
+          expandable: true,
+          level: 0,
+        })
+        //Sub Category Pushed.
+        for (var j = 0; j < findFromItemCategoryList.length; j++) {
+
+          if (categoryList[i]._id.toString() == findFromItemCategoryList[j].categoryId._id.toString()) {
+
+            finalList.push(
+              {
+                _id: findFromItemCategoryList[j].subCategoryId._id,
+                title: findFromItemCategoryList[j].subCategoryId.title,
+                categoryId: categoryList[i]._id,
+                expandable: false,
+                level: 1,
+              })
+          }
+        }
+        finalList.push({
+          title: 'add new sub-category',
+          expandable: false,
+          level: 1,
+          isButton: true
+        })
+
+      }
+
+      if (finalList.length > 0) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          finalList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", finalList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addBanner: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        date: req.body.date,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var banner = new db.banner(data);
+      await banner.save();
+      if (banner) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          banner
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", banner);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getBanner: async (req, res) => {
+    try {
+      var obj = await db.banner.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  findBanner: async (req, res) => {
+    try {
+      var findBanner = await db.banner.findById({ _id: req.query.Id });
+      if (findBanner) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Banner detail get successfully",
+          findBanner
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes Not Found from this Id",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateBanner: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.bannerId };
+      const update = {
+        title: req.body.title,
+        date: req.body.date,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var success = await db.banner.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Banner not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Banner updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  deleteBanner: async (req, res) => {
+    try {
+      var success = await db.banner.findByIdAndRemove(req.params.id);
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Banner not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Banner Deleted Successfully",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  auditRestaurant: async (req, res) => {
+    try {
+
+      if (req.body.status == 1) {
+        var isActive = true;
+
+      } else {
+        var isActive = false;
+
+      }
+
+      var auditRestaurantUpdate = await db.restaurant.findOneAndUpdate(
+        {
+          _id: req.body.restaurantId,
+        },
+        {
+          $set: {
+            status: req.body.status,
+            isActive: isActive
+          },
+        },
+        { new: true }
+      );
+      if (auditRestaurantUpdate) {
+        var data = {
+          restaurantId: req.body.restaurantId,
+          title: req.body.title,
+          description: req.body.description,
+          status: req.body.status,
+        };
+        var responseAwaitedSave = await db.responseAwaited(data);
+        await responseAwaitedSave.save();
+      }
+      if (responseAwaitedSave) {
+
+        var mailer = nodemailer.createTransport({
+          service: "gmail",//mailDbData.typeCode,
+          auth: {
+            user: "info@twamashrita.com",
+            pass: "rfvckszktcemicqo"
+            // user: "info@twamashrita.org",//mailDbData.emailId,
+            // pass: "iakoztjtlpydrfzd"//encryptDecrypt.decrypt(mailDbData.password),
+          },
+        });
+        var email = {
+          // from: "info@5wh.com",
+          from: "Twamashrita Support<" + "info@twamashrita.org"/* mailDbData.emailId */ + ">",
+          to: req.body.userEmailId,
+          subject: "Restaurant Audit - " + req.body.title,
+          text: "Restaurant",
+          html:
+            "Dear " +
+            req.body.userName +
+            ",<br><br>" + req.body.description + "<br><br>" +
+            "Thanks and Regards,<br>Twamashrita Food.",
+        };
+        mailer.sendMail(email, function (err) {
+          if (err) {
+            sendResponse.to_user(
+              res,
+              400,
+              err,
+              "Restaurant Audit Successfully but email not sending bocz incorrect email."
+            );
+            // return;
+          } else {
+            console.log(res);
+            sendResponse.to_user(
+              res,
+              200,
+              null,
+              "Audited",
+              responseAwaitedSave
+            );
+          }
+        });
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  newRestaurantList: async (req, res) => {
+    try {
+      var filter = {
+        $or: [
+          {
+            status: 0,
+          },
+          {
+            status: 2,
+          },
+        ],
+      };
+
+      var obj = await db.restaurant.find(filter);
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getOrderList: async (req, res) => {
+    try {
+      console.log(Date.now())
+      console.log(new Date())
+      if (req.query.status == 'All') {
+        var filter = {
+          restaurant: req.query.restaurantId,
+          // $or: [
+          //   {
+          //     "statuses[0].status": 1,
+          //   },
+          //   {
+          //     "statuses[0].status": 2,
+          //   },
+          // ],
+        };
+      } else {
+        var filter = {
+          restaurant: req.query.restaurantId,
+          // "statuses[0].status": req.query.status,
+        };
+      }
+
+      var obj = await db.order.find(filter).populate({
+        path: "restaurant",
+        select: [
+          "name",
+          "description",
+          "image",
+          "area",
+          "address",
+          "deliveryCharges",
+          "reviewData",
+          "username",
+        ],
+      }).populate({
+        path: "orderItem",
+        select: [
+          "title",
+          "description",
+          "price",
+          "image",
+          "index",
+          "isActive",
+          "preparationTime",
+          "thaliFood",
+          "preparationTime",
+          "quantity"
+        ],
+      }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+          "role",
+          "phone",
+          "isActive"
+
+        ],
+      }).populate({
+        path: "deliveryAddress",
+        select: [
+          "details",
+          "deliveryAddress"
+        ],
+      }).populate({
+        path: "rider",
+        select: [
+          "name",
+          "phone",
+          "email",
+          "image"
+        ],
+      });
+      // for (var i = 0; i < obj.length; i++) {
+      //   for (var j = 0; j < obj[i].address.length; j++) {
+      //     var addressName = await db.address.findOne({
+      //       _id: obj[i].address[j],
+      //     });
+      //     if (addressName) {
+      //       var addressId = addressName._id;
+      //       var deliveryAddress = addressName.deliveryAddress;
+      //       var label = addressName.label;
+      //       var selected = addressName.selected;
+      //       obj[i].address[j] = [addressId, deliveryAddress, label, selected];
+      //     }
+      //   }
+      // }
+
+      var finalOrderList = [];
+      var sendOrderList = []
+      var today = new Date();
+      var currentYear = today.getFullYear();
+      if (obj != "") {
+
+        for (var i = 0; i < obj.length; i++) {
+          var canItPushToArray = true;
+          // const auditor = auditorsList[i];
+          // var offDaysAuditor = await db.offDaysAuditors.find({
+          //   newsAuditorId: auditor._id.toString(),
+          // });
+          if (obj[i].customerExpectationDate != []) {
+            obj[i].customerExpectationDate.forEach((element) => {
+              let leaveYear = element.getFullYear();
+              if (currentYear == leaveYear) {
+                var findDateIndex = obj[i].customerExpectationDate.findIndex(
+                  (findDate) =>
+                    formatDate(new Date(findDate)) === formatDate(new Date(today))
+                );
+
+                if (findDateIndex > -1) {
+                  canItPushToArray = false;
+                }
+              }
+            });
+          }
+          if (!canItPushToArray)
+            finalOrderList.push(obj[i]);
+
+          var findDateDateMatchIndex = obj[i].customerExpectationDate.findIndex(
+            (findDate) => formatDate(new Date(findDate)) === formatDate(new Date(today))
+          );
+
+          // var finalOrders = obj[i].customerExpectationDate.filter(function(el) {
+          //   return finalOrderList.indexOf(el) < 0;
+          // });
+        }
+        if (req.query.status == 'All') {
+          var status = 1;
+        } else {
+          var status = req.query.status
+        }
+
+
+
+        for (var p = 0; p < finalOrderList.length; p++) {
+          for (var k = 0; k < finalOrderList[p].statuses.length; k++) {
+            if (k == findDateDateMatchIndex) {
+              if (finalOrderList[p].statuses[k].status == status || (req.query.status == 'All' && finalOrderList[p].statuses[k].status < 3)) {
+                finalOrderList[p].statuses = finalOrderList[p].statuses[k]
+                finalOrderList[p].orderStatuses = finalOrderList[p].orderStatuses[k]
+                finalOrderList[p].customerExpectationDate = finalOrderList[p].customerExpectationDate[k]
+
+                sendOrderList.push(finalOrderList[p])
+              }
+            }
+          }
+        }
+
+        //end of off days check
+        function formatDate(date) {
+          var d = new Date(date),
+            month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+
+          if (month.length < 2) month = "0" + month;
+          if (day.length < 2) day = "0" + day;
+
+          return [year, month, day].join("-");
+        }
+        // obj.forEach((element) => {
+        //   let leaveYear = element._doc.customerExpectationDate[0].year;
+        //   if (currentYear == leaveYear) {
+        //     var findDateIndex = element._doc.customerExpectationDate[0].leaveDays.findIndex(
+        //       (leaveDay) =>
+        //         formatDate(new Date(leaveDay)) === formatDate(new Date(today))
+        //     );
+
+        //     if (findDateIndex > -1) {
+        //       canItPushToArray = false;
+        //     }
+        //   }
+        // });
+
+
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          sendOrderList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", sendOrderList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getPastOrder: async (req, res) => {
+    try {
+      console.log(Date.now())
+      console.log(new Date())
+      if (req.query.status == 'All') {
+        var filter = {
+          restaurant: req.query.restaurantId,
+          // $or: [
+          //   {
+          //     "statuses[0].status": 1,
+          //   },
+          //   {
+          //     "statuses[0].status": 2,
+          //   },
+          // ],
+        };
+      } else {
+        var filter = {
+          restaurant: req.query.restaurantId,
+          // "statuses[0].status": req.query.status,
+        };
+      }
+
+      var obj = await db.order.find(filter).populate({
+        path: "restaurant",
+        select: [
+          "name",
+          "description",
+          "image",
+          "area",
+          "address",
+          "deliveryCharges",
+          "reviewData",
+          "username",
+        ],
+      }).populate({
+        path: "orderItem",
+        select: [
+          "title",
+          "description",
+          "price",
+          "image",
+          "index",
+          "isActive",
+          "preparationTime",
+          "thaliFood",
+          "preparationTime",
+          "dicountedPrice",
+          "quantity"
+        ],
+      }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+          "role",
+          "phone",
+          "isActive"
+
+        ],
+      }).populate({
+        path: "deliveryAddress",
+        select: [
+          "details",
+          "deliveryAddress"
+        ],
+      });
+      // for (var i = 0; i < obj.length; i++) {
+      //   for (var j = 0; j < obj[i].address.length; j++) {
+      //     var addressName = await db.address.findOne({
+      //       _id: obj[i].address[j],
+      //     });
+      //     if (addressName) {
+      //       var addressId = addressName._id;
+      //       var deliveryAddress = addressName.deliveryAddress;
+      //       var label = addressName.label;
+      //       var selected = addressName.selected;
+      //       obj[i].address[j] = [addressId, deliveryAddress, label, selected];
+      //     }
+      //   }
+      // }
+
+      var finalOrderList = [];
+      var sendOrderList = []
+      var today = new Date();
+      var currentYear = today.getFullYear();
+      if (obj != "") {
+
+        // for (var i = 0; i < obj.length; i++) {
+        //   var canItPushToArray = true;
+
+        //   if (obj[i].customerExpectationDate != []) {
+        //     obj[i].customerExpectationDate.forEach((element) => {
+        //       let leaveYear = element.getFullYear();
+        //       if (currentYear == leaveYear) {
+        //         var findDateIndex = obj[i].customerExpectationDate.findIndex(
+        //           (findDate) =>
+        //             formatDate(new Date(findDate)) === formatDate(new Date(today))
+        //         );
+
+        //         if (findDateIndex > -1) {
+        //           canItPushToArray = false;
+        //         }
+        //       }
+        //     });
+        //   }
+        //   if (!canItPushToArray)
+        //     finalOrderList.push(obj[i]);
+
+        //   var findDateDateMatchIndex = obj[i].customerExpectationDate.findIndex(
+        //     (findDate) => formatDate(new Date(findDate)) === formatDate(new Date(today))
+        //   );
+
+
+        // }
+        // if (req.query.status == 'All') {
+        //   var status = 1;
+        // } else {
+        //   var status = req.query.status
+        // }
+
+
+
+        // for (var p = 0; p < finalOrderList.length; p++) {
+        //   for (var k = 0; k < finalOrderList[p].statuses.length; k++) {
+        //     if (k == findDateDateMatchIndex) {
+        //       if (finalOrderList[p].statuses[k].status == status || (req.query.status == 'All' && finalOrderList[p].statuses[k].status < 3)) {
+        //         finalOrderList[p].statuses = finalOrderList[p].statuses[k]
+        //         finalOrderList[p].orderStatuses = finalOrderList[p].orderStatuses[k]
+        //         finalOrderList[p].customerExpectationDate = finalOrderList[p].customerExpectationDate[k]
+
+        //         sendOrderList.push(finalOrderList[p])
+        //       }
+        //     }
+        //   }
+        // }
+
+        // //end of off days check
+        // function formatDate(date) {
+        //   var d = new Date(date),
+        //     month = "" + (d.getMonth() + 1),
+        //     day = "" + d.getDate(),
+        //     year = d.getFullYear();
+
+        //   if (month.length < 2) month = "0" + month;
+        //   if (day.length < 2) day = "0" + day;
+
+        //   return [year, month, day].join("-");
+        // }
+
+        sendOrderList = obj;
+
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          sendOrderList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", sendOrderList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  downLoadPastOrderRecord: async (req, res) => {
+    try {
+      let users = [];
+
+      var filter = {
+        restaurant: req.query.restaurantId,
+        status: 5,
+      };
+      var regData = await db.order.find(filter).populate({
+        path: "restaurant",
+        select: [
+          "name",
+          "description",
+          "image",
+          "area",
+          "address",
+          "deliveryCharges",
+          "reviewData",
+          "username",
+        ],
+      }).populate({
+        path: "orderItem",
+        select: [
+          "title",
+          "description",
+          "price",
+          "image",
+          "index",
+          "isActive",
+          "thaliFood",
+          "preparationTime",
+          "quantity"
+        ],
+      }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+          "role",
+          "phone",
+          "isActive"
+
+        ],
+      }).populate({
+        path: "deliveryAddress",
+        select: [
+          "details",
+          "deliveryAddress"
+        ],
+      });
+
+      for (const regs of regData) {
+        regs["userName"] = regs.restaurant[0].name;
+        regs["restaurantName"] = regs.user.name;
+        if (regs.deliveryAddress) {
+          regs["delivery"] = regs.deliveryAddress.deliveryAddress;
+        } else {
+          regs["delivery"] = 'Atala,balianta,SDM';
+        }
+      }
+      regData.forEach((user) => {
+        const { orderId, userName, restaurantName, delivery, updatedAt, paidAmount/* , userName, restaurantName,
+          deliveryAddress, Total */} = user;
+        users.push({
+          orderId, userName, restaurantName, delivery, updatedAt, paidAmount/* , emailId, age,
+          gender, ageGroup, participatingIn, price, district, transactionId, mobileNumber, nameOfInstitute */
+        })
+      })
+      const csvFields = ["orderId", "total"];
+      const csvParser = new CsvParser({ csvFields });
+      const csvData = csvParser.parse(users);
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", "attatchment:filename=regData.csv");
+      res.status(200).end(csvData);
+
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateStatus: async (req, res) => {
+    try {
+
+      // var bulkOrderFind = await db.bulkOrder.findOne({ "orderLocationList.orderId": req.body.orderId, delivered: 0 }).populate({
+      //   path: "orderLocationList.orderId",
+      //   select: [
+      //     "orderAmount",
+      //     "paidAmount",
+      //   ],
+      // });
+
+
+      if (req.body.statusType == 'Placed') {
+        req.body.status = 1;
+      } else if (req.body.statusType == 'Accepted') {
+        req.body.status = 2;
+      } else if (req.body.statusType == 'Prepared') {
+        req.body.status = 3;
+      } else if (req.body.statusType == 'Cooked') {
+        req.body.status = 4;
+      } else if (req.body.statusType == 'Ready') {
+        req.body.status = 5;
+      } else if (req.body.statusType == 'Picked') {
+        req.body.status = 6;
+      } else if (req.body.statusType == 'cancel') {
+        req.body.status = 9;
+      } else if (req.body.statusType == 'Delivered') {
+        req.body.status = 7;
+      }
+      var restaurantOrderStatus = await db.order.findOne({ _id: req.body.orderId }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+        ],
+      });
+
+      var today = new Date();
+
+      var findDateDateMatchIndex = restaurantOrderStatus.customerExpectationDate.findIndex(
+        (findDate) => formatDate(new Date(findDate)) === formatDate(new Date(today))
+      );
+
+
+      for (var k = 0; k < restaurantOrderStatus.statuses.length; k++) {
+        if (k == findDateDateMatchIndex) {
+          // restaurantOrderStatus.statuses[k].orderStatusId
+
+          var orderStatusList = restaurantOrderStatus.orderStatuses[k].orderStatus;
+
+          var time = req.body.newdateTime;
+
+          for (var k = 0; k < orderStatusList.length; k++) {
+            if ([k] == orderStatusList.length - 1) {
+              orderStatusList[k].time = time
+            }
+          }
+          orderStatusList.push({
+            statusType: req.body.statusType,
+            reasonForDelay: req.body.reasonForDelay
+          });
+          var statusList = []
+          statusList = restaurantOrderStatus.statuses;
+          for (var h = 0; h < statusList.length; h++) {
+            if ([h] == findDateDateMatchIndex) {
+              statusList[h].status = req.body.status
+            }
+          }
+
+          var orderStatusesList = []
+          orderStatusesList = restaurantOrderStatus.orderStatuses;
+          for (var m = 0; m < orderStatusesList.length; m++) {
+            if ([m] == findDateDateMatchIndex) {
+              orderStatusesList[m].orderStatus = orderStatusList
+            }
+          }
+
+
+          var orderUpdate = await db.order.findOneAndUpdate(
+            {
+              _id: req.body.orderId,
+            },
+            {
+              $set: {
+                statuses: statusList,
+                orderStatuses: orderStatusesList
+              },
+            },
+            { new: true }
+          );
+        }
+      }
+      function formatDate(date) {
+        var d = new Date(date),
+          month = "" + (d.getMonth() + 1),
+          day = "" + d.getDate(),
+          year = d.getFullYear();
+
+        if (month.length < 2) month = "0" + month;
+        if (day.length < 2) day = "0" + day;
+
+        return [year, month, day].join("-");
+      }
+      if (req.body.statusType == 'Delivered') {
+        var riderData = await db.rider.findOneAndUpdate(
+          { _id: restaurantOrderStatus.rider },
+          {
+            isActive: true,
+
+          },
+          {
+            timestamps: false
+          }
+        );
+
+        // var users = [];
+        // var bulkOrderFind = await db.bulkOrder.findOne({ "orderLocationList.orderId": req.body.orderId }).populate({
+        //   path: "orderLocationList.orderId",
+        //   select: [
+        //     "orderAmount",
+        //     "paidAmount",
+        //   ],
+        // });
+
+        // var orderPriceList = bulkOrderFind.orderLocationList;
+        // //login implemeted here.
+        // var totalDeliveryCharges = 60;
+        // var discountedPrice;
+        // var priceListPush = [];
+
+        // for (var i = 0; i < orderPriceList.length; i++) {
+        //   this.priceListPush.push(Number(this.cartDataList[i].orderAmount))
+        //   discountedPrice = (totalDeliveryCharges / sumNumberOfPrice) * orderPriceList[i].paidAmount
+
+
+        // }
+        //this.sumNumberOfPrice = priceListPush.reduce((acc, cur) => acc + cur, 0);
+
+
+        var coupondata = {
+          couponName: req.body.couponName,
+          couponType: req.body.couponType,
+          userType: req.body.userType,
+          users: users,
+          couponExpirationDate: req.body.couponExpirationDate,
+          discountedPrice: req.body.discountedPrice,
+        };
+
+        var couponEntry = new db.coupon(coupondata);
+        await couponEntry.save();
+      }
+      if (orderUpdate && req.body.statusType == 'Ready') {
+
+        var mailer = nodemailer.createTransport({
+          service: "gmail",//mailDbData.typeCode,
+          auth: {
+            user: "info@twamashrita.com",
+            pass: "rfvckszktcemicqo"
+
+          },
+        });
+        var email = {
+          // from: "info@5wh.com",
+          from: "Twamashrita Support<" + "info@twamashrita.org"/* mailDbData.emailId */ + ">",
+          to: restaurantOrderStatus.user.email,
+          subject: "Order Status",
+          text: "Restaurant",
+          html:
+            "Dear " +
+            restaurantOrderStatus.user.name +
+            ",<br><br> Your Order is " + req.body.statusType + "<br><br>" +
+            "Thanks and Regards,<br>Twamashrita Food.",
+        };
+        mailer.sendMail(email, function (err) {
+          if (err) {
+            sendResponse.to_user(
+              res,
+              400,
+              err,
+              "Order Ready."
+            );
+            // return;
+          } else {
+            console.log(res);
+            sendResponse.to_user(
+              res,
+              200,
+              null,
+              "Order",
+              orderUpdate
+            );
+          }
+        });
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", orderUpdate);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  restaurantDetailsUpdate: async (req, res) => {
+    try {
+
+      var restaurantImage = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (req.body.advanceBookingAvailable == 'Yes') {
+        advanceBookingAvailable = true;
+      } else {
+        advanceBookingAvailable = false;
+      }
+      if (imageArray["restaurantImage"]) {
+        imageArray["restaurantImage"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            restaurantImage.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      if (req.body.mobileNumber) {
+        var ownerDetailsUpdate = await db.ownerData.findOneAndUpdate(
+          {
+            restaurants: req.body.restaurantId,
+          },
+          {
+            $set: {
+              ownerNumber: req.body.mobileNumber,
+            },
+          },
+          { new: true }
+        );
+      }
+
+      var restaurantUpdate = await db.restaurant.findOneAndUpdate(
+        {
+          _id: req.body.restaurantId,
+        },
+        {
+          $set: {
+            area: JSON.parse(req.body.areaName),
+            state: JSON.parse(req.body.state),
+            city: JSON.parse(req.body.city),
+            name: req.body.restaurantName,
+            advanceBookingAvailable: advanceBookingAvailable,
+            image: filePath,
+          },
+        },
+        { new: true }
+      );
+
+      if (restaurantUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          restaurantUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  fssaiDetailsUpdate: async (req, res) => {
+    try {
+
+      var fssaiDetailsUpdate = await db.fssaiDetails.findOneAndUpdate(
+        {
+          restaurantId: req.body.restaurantId,
+        },
+        {
+          $set: {
+            registrationNumber: req.body.fssaiRegistrationNumber,
+            licenseType: req.body.fssaiLicenseType,
+            firmName: req.body.fssaiFirmName,
+            address: req.body.fssaiAddress,
+            expiryDt: req.body.fssaiExpirationDate,
+          },
+        },
+        { new: true }
+      );
+
+      if (fssaiDetailsUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          fssaiDetailsUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  ownerAndLocationDetailsUpdate: async (req, res) => {
+    try {
+
+      var ownerDetailsUpdate = await db.ownerData.findOneAndUpdate(
+        {
+          restaurants: req.body.restaurantId,
+        },
+        {
+          $set: {
+            ownerName: req.body.managerName,
+            ownerNumber: req.body.managerNumber,
+            ownerEmail: req.body.managerEmail,
+            userType: req.body.ownerOrManagerType,
+            isManagerOwnerSame: req.body.isManagerAndTheOwnerTheSame,
+            wantToGetUpdatesViaWhatsApp: req.body.wantToGetUpdatesViaWhatsApp,
+            whatsAppNumber: req.body.whatsAppNumber
+          },
+        },
+        { new: true }
+      );
+      if (!ownerDetailsUpdate) {
+        var ownerDataDetails = {
+          restaurants: req.body.restaurantId,
+          ownerName: req.body.managerName,
+          ownerNumber: req.body.managerNumber,
+          ownerEmail: req.body.managerEmail,
+          userType: req.body.ownerOrManagerType,
+          isManagerOwnerSame: req.body.isManagerAndTheOwnerTheSame,
+          wantToGetUpdatesViaWhatsApp: req.body.wantToGetUpdatesViaWhatsApp,
+          whatsAppNumber: req.body.whatsAppNumber
+        }
+
+        var ownerDataSuccess = await db.ownerData(ownerDataDetails);
+        await ownerDataSuccess.save();
+
+      }
+
+      if (ownerDetailsUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          ownerDetailsUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  GSTINPANDetailsUpdate: async (req, res) => {
+    try {
+      var j = 0;
+      var panDocUpload = [];
+      var imageArray = req.files;
+
+      if (imageArray["panDocUpload"]) {
+        imageArray["panDocUpload"].forEach((txt) => {
+          if (txt["mimetype"] == "text/plain" ||
+            txt["mimetype"] ==
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            txt["mimetype"] == "application/msword" ||
+            txt["mimetype"] == "application/pdf") {
+            panDocUpload.push({
+              text: txt["path"],
+              filename: imageArray.panDocUpload[0].originalname,
+              fileType: imageArray.panDocUpload[0].mimetype,
+            });
+            j++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload text,docs,excel,pdf file for text"
+            );
+          }
+        });
+      }
+
+      var GSTINPANUpdate = await db.gstPanDetails.findOneAndUpdate(
+        {
+          ownerId: req.body.ownerId,
+        },
+        {
+          $set: {
+            gstCategory: req.body.gstCategory,
+            pan: req.body.panNumber,
+          },
+        },
+        { new: true }
+      );
+      if (GSTINPANUpdate) {
+        var fileStorageUpdate = await db.fileStorage.findOneAndUpdate(
+          {
+            _id: GSTINPANUpdate.fileInfo,
+          },
+          {
+            $set: {
+              fileType: panDocUpload[0].fileType,
+              fileName: panDocUpload[0].filename,
+              filePath: panDocUpload[0].text
+            },
+          },
+          { new: true }
+        );
+      }
+      if (!GSTINPANUpdate) {
+
+        var fileStorageDataValue = {
+          // fileCategory: GSTINPANDetailsData.panDocUploadType,
+          fileType: panDocUpload[0].fileType,
+          fileName: panDocUpload[0].filename,
+          filePath: panDocUpload[0].text
+        }
+        var fileStorageDataSuccess = await db.fileStorage(fileStorageDataValue);
+        await fileStorageDataSuccess.save();
+
+        if (fileStorageDataSuccess) {
+          var GSTINPANDetailsDataValue = {
+            gstCategory: req.body.gstCategory,
+            pan: req.body.panNumber,
+            ownerId: req.body.ownerId,
+            fileInfo: fileStorageDataSuccess._id
+          }
+          var GSTINPANDetailsDataSuccess = await db.gstPanDetails(GSTINPANDetailsDataValue);
+          await GSTINPANDetailsDataSuccess.save();
+        }
+
+      }
+
+      if (GSTINPANUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          GSTINPANUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  bankDetailsUpdate: async (req, res) => {
+    try {
+      var k = 0;
+      var bankPassbookUpload = [];
+      var imageArray = req.files;
+      if (imageArray["bankPassbookUpload"]) {
+        imageArray["bankPassbookUpload"].forEach((txt) => {
+          if (txt["mimetype"] == "text/plain" ||
+            txt["mimetype"] ==
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            txt["mimetype"] == "application/msword" ||
+            txt["mimetype"] == "application/pdf") {
+            bankPassbookUpload.push({
+              text: txt["path"],
+              filename: imageArray.bankPassbookUpload[0].originalname,
+              fileType: imageArray.bankPassbookUpload[0].mimetype,
+            });
+            k++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload text,docs,excel,pdf file for text"
+            );
+          }
+        });
+      }
+      var bankUpdate = await db.bankDetails.findOneAndUpdate(
+        {
+          restaurantId: req.body.restaurantId,
+        },
+        {
+          $set: {
+            beneficiaryName: req.body.beneficiaryName,
+            accountNo: req.body.bankAccountNumber,
+            accountType: req.body.selectAccountType,
+            ifscCode: req.body.bankIFSCCode,
+          },
+        },
+        { new: true }
+      );
+      if (bankUpdate) {
+        var fileStorageUpdate = await db.fileStorage.findOneAndUpdate(
+          {
+            _id: bankUpdate.fileInfo,
+          },
+          {
+            $set: {
+              fileType: bankPassbookUpload[0].fileType,
+              fileName: bankPassbookUpload[0].filename,
+              filePath: bankPassbookUpload[0].text
+            },
+          },
+          { new: true }
+        );
+      }
+      if (!bankUpdate) {
+        var fileStorageDataValue = {
+          // fileCategory: GSTINPANDetailsData.panDocUploadType,
+          fileType: bankPassbookUpload[0].fileType,
+          fileName: bankPassbookUpload[0].filename,
+          filePath: bankPassbookUpload[0].text
+        }
+        var fileStorageDataSuccess = await db.fileStorage(fileStorageDataValue);
+        await fileStorageDataSuccess.save();
+        if (fileStorageDataSuccess) {
+
+
+          var GSTINPANDetailsDataValue = {
+            restaurantId: req.body.restaurantId,
+            beneficiaryName: req.body.beneficiaryName,
+            accountNo: req.body.bankAccountNumber,
+            accountType: req.body.selectAccountType,
+            ifscCode: req.body.bankIFSCCode,
+            fileInfo: fileStorageDataSuccess._id
+          }
+          var GSTINPANDetailsDataSuccess = await db.bankDetails(GSTINPANDetailsDataValue);
+          await GSTINPANDetailsDataSuccess.save();
+        }
+      }
+      if (bankUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          bankUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  assignOrderToRider: async (req, res) => {
+    try {
+      var locationOrderList = JSON.parse(req.body.locationOrderList)
+      var orderLocationList = [];
+
+      if (locationOrderList.length > 0) {
+        for (var i = 0; i < locationOrderList.length; i++) {
+          //bulk order data insert.
+
+          orderLocationList.push({
+            // campaignId: mongoose.Types.ObjectId(campaignsSuccess._id.toString()),
+
+            orderId: locationOrderList[i]._id,
+            status: locationOrderList[i].statuses,
+          });
+
+          ////rider assign code start
+          var orderUpdate = await db.order.findOneAndUpdate(
+            {
+              _id: locationOrderList[i]._id,
+            },
+            {
+              $set: {
+                rider: req.body.riderId,
+              },
+            },
+            { new: true }
+          );
+        }
+        var locationOrderObj = {
+          restaurant: locationOrderList[0].restaurant[0],
+          deliveryAddress: locationOrderList[0].deliveryAddress,
+          riderId: req.body.riderId,
+          orderLocationList: orderLocationList
+        }
+        var locationOrderDataSuccess = await db.bulkOrder(locationOrderObj);
+        await locationOrderDataSuccess.save();
+      } else {
+        var orderUpdate = await db.order.findOneAndUpdate(
+          {
+            _id: req.body.orderId,
+          },
+          {
+            $set: {
+              rider: req.body.riderId,
+            },
+          },
+          { new: true }
+        );
+      }
+
+      if (orderUpdate) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated successfully",
+          orderUpdate
+        );
+      } else {
+        sendResponse.to_user(res, 200, null, "ContentId doesn't exists", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getRiderList: async (req, res) => {
+    try {
+      var filter = {
+        status: 1
+      };
+      var obj = await db.rider.find(filter);
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  newRiderList: async (req, res) => {
+    try {
+      var filter = {
+        $or: [
+          {
+            status: 0,
+          },
+          {
+            status: 2,
+          },
+        ],
+      };
+
+      var obj = await db.rider.find(filter).populate({
+        path: "bankDetails",
+        select: [
+          "accountNo",
+          "accountType",
+          "ifscCode",
+
+        ],
+      }).populate({
+        path: "drivingLicense",
+        select: [
+          "fileType",
+          "fileName",
+          "filePath",
+
+        ],
+      }).populate({
+        path: "location",
+        select: [
+          "coordinates",
+
+        ],
+      });
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  auditRider: async (req, res) => {
+    try {
+      if (req.body.status == 1) {
+        var isActive = true;
+
+      } else {
+        var isActive = false;
+
+      }
+      var auditRiderUpdate = await db.rider.findOneAndUpdate(
+        {
+          _id: req.body.riderId,
+        },
+        {
+          $set: {
+            status: req.body.status,
+            isActive: isActive
+          },
+        },
+        { new: true }
+      );
+      if (auditRiderUpdate) {
+        var data = {
+          riderId: req.body.riderId,
+          title: req.body.title,
+          description: req.body.description,
+          status: req.body.status,
+        };
+        var responseAwaitedSave = await db.responseAwaited(data);
+        await responseAwaitedSave.save();
+      }
+      if (responseAwaitedSave) {
+
+        var mailer = nodemailer.createTransport({
+          service: "gmail",//mailDbData.typeCode,
+          auth: {
+            user: "info@twamashrita.com",
+            pass: "rfvckszktcemicqo"
+
+          },
+        });
+        var email = {
+          // from: "info@5wh.com",
+          from: "Twamashrita Support<" + "info@twamashrita.org"/* mailDbData.emailId */ + ">",
+          to: req.body.email,
+          subject: "Rider Audit - " + req.body.title,
+          text: "Rider",
+          html:
+            "Dear " +
+            req.body.email +
+            ",<br><br>" + req.body.description + "<br><br>" +
+            "Thanks and Regards,<br>Twamashrita Food.",
+        };
+        mailer.sendMail(email, function (err) {
+          if (err) {
+            sendResponse.to_user(
+              res,
+              400,
+              err,
+              "Rider Audit Successfully but email not sending bocz incorrect email."
+            );
+            // return;
+          } else {
+            console.log(res);
+            sendResponse.to_user(
+              res,
+              200,
+              null,
+              "Audited",
+              auditRiderUpdate
+            );
+          }
+        });
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getRiderDetailsById: async (req, res) => {
+    try {
+      var riderDetailsData = await db.rider.findOne({ _id: req.query.riderId }).populate({
+        path: "bankDetails",
+        select: [
+          "accountNo",
+          "accountType",
+          "ifscCode",
+        ],
+      }).populate({
+        path: "drivingLicense",
+        select: [
+          "fileType",
+          "fileName",
+          "filePath",
+        ],
+      });
+      if (riderDetailsData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", riderDetailsData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getRestaurantEarning: async (req, res) => {
+    try {
+      var filter = {
+        restaurant: req.query.restaurantId,
+        // status: req.query.status,
+      };
+
+      var obj = await db.order.find(filter).populate({
+        path: "restaurant",
+        select: [
+          "name",
+          "description",
+          "image",
+          "area",
+          "address",
+          "deliveryCharges",
+          "reviewData",
+          "username",
+        ],
+      }).populate({
+        path: "orderItem",
+        select: [
+          "title",
+          "description",
+          "price",
+          "image",
+          "index",
+          "isActive",
+          "thaliFood",
+          "preparationTime",
+          "dicountedPrice",
+          "quantity"
+        ],
+      }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+          "role",
+          "phone",
+          "isActive"
+
+        ],
+      }).populate({
+        path: "deliveryAddress",
+        select: [
+          "details",
+          "deliveryAddress"
+        ],
+      });
+
+      for await (const file of obj) {
+        var TwamashritaServiceFee = (23 * Number(file._doc.paidAmount) / 100);
+
+        file._doc["twamashritaServiceFee"] = TwamashritaServiceFee.toFixed(2);
+        file._doc["netPayout"] = (Number(file._doc.paidAmount) - Number(TwamashritaServiceFee)).toFixed(2);
+
+
+      }
+
+      // for (var i = 0; i < obj.length; i++) {
+      //   for (var j = 0; j < obj[i].address.length; j++) {
+      //     var addressName = await db.address.findOne({
+      //       _id: obj[i].address[j],
+      //     });
+      //     if (addressName) {
+      //       var addressId = addressName._id;
+      //       var deliveryAddress = addressName.deliveryAddress;
+      //       var label = addressName.label;
+      //       var selected = addressName.selected;
+      //       obj[i].address[j] = [addressId, deliveryAddress, label, selected];
+      //     }
+      //   }
+      // }
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addServiceFee: async (req, res) => {
+    try {
+      
+      var findserviceFeeDetails = await db.serviceFee.findOne({ serviceType: req.body.serviceType,isActive: true })
+      if(findserviceFeeDetails){
+        var serviceFeeUpdateData = {
+          isActive: false,
+        }
+        var userUserRoleUpdateSuccess = await db.serviceFee.findByIdAndUpdate({ _id: findserviceFeeDetails._id }, serviceFeeUpdateData, {
+          new: true,
+        });
+        
+      }
+      var data = {
+        serviceType: req.body.serviceType,
+        operator: req.body.operator,
+        description: req.body.description,
+        feePercentage: req.body.feePercentage,
+        effectiveStartDate: req.body.effectiveStartDate,
+        effectiveEndDate: req.body.effectiveEndDate,
+        isActive: true,
+      };
+      var serviceFee = new db.serviceFee(data);
+      await serviceFee.save();
+      if (serviceFee) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          serviceFee
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", serviceFee);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  getServiceFee: async (req, res) => {
+    try {
+      var obj = await db.serviceFee.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  findServiceFee: async (req, res) => {
+    try {
+      var findServiceFee = await db.serviceFee.findById({ _id: req.query.Id });
+      if (findServiceFee) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Recipes detail get successfully",
+          findServiceFee
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes Not Found from this Id",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateServiceFee: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        operator: req.body.operator,
+        description: req.body.description,
+        serviceType: req.body.serviceType,
+        feePercentage: req.body.feePercentage,
+        effectiveStartDate: req.body.effectiveStartDate,
+        effectiveEndDate: req.body.effectiveEndDate,
+      };
+      var success = await db.serviceFee.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          " Recipes updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getItemDetails: async (req, res) => {
+    try {
+      var findFromItemDetails = await db.itemCategories.findOne({ itemId: req.body.itemId }).populate({
+        path: "categoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "subCategoryId",
+        select: [
+          "title",
+          "index",
+          "isActive",
+        ],
+      }).populate({
+        path: "itemId",
+        select: [
+          "title",
+          "totalAveargeReview",
+          "discountPercentage",
+          "restaurantId",
+          "description",
+          "image",
+          "variation",
+          "index",
+          "isActive",
+          "price",
+          "typeOfFood",
+          "thaliFood",
+          "preparationTime",
+          "priceAfterDiscount"
+        ],
+      });
+
+
+      if (findFromItemDetails != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", findFromItemDetails);
+
+      } else {
+        sendResponse.to_user(res, 200, null, "No Data available", findFromItemDetails);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getRestaurantApproveList: async (req, res) => {
+    try {
+      var filter = {
+        status: 1,
+      };
+      var restaurantFind = await db.restaurant.find(filter);
+      // let date = new Date();
+
+      // let hours = date.getHours();
+      // let minutes = date.getMinutes();
+
+      // // Check whether AM or PM
+      // let newformat = hours >= 12 ? 'PM' : 'AM';
+
+      // // Find current hour in AM-PM Format
+      // hours = hours % 12;
+
+      // // To display "0" as "12"
+      // hours = hours ? hours : 12;
+      // minutes = minutes < 10 ? '0' + minutes : minutes;
+
+      // var finalDateValue = hours + ':' + minutes + ' ' + newformat;
+      // var hour = hours;
+
+      // var finalDate = new Date().getMonth()+'/'+new Date().getDate()+'/'+new Date().getFullYear();
+      // // ////////////////////////////
+      //  var SyatemCurrentTime = new Date(finalDate+' '+ finalDateValue);
+      // // var timeEnd = new Date("01/01/2007 " + "10:30 PM");
+
+      // // var diff = (timeEnd - timeStart) / 60000; //dividing by seconds and milliseconds
+
+      // // var minutes = diff % 60;
+      // // var hours = (diff - minutes) / 60;
+      // // ////////////////////////////////////////////////
+
+      // for await (const file of restaurantFind) {
+      //   var openTimeInrest = new Date(finalDate+' ' + file["openTime"]);//file["openTime"].slice(0, 2);
+      //   if (SyatemCurrentTime/60000 > openTimeInrest/60000) {
+      //     file._doc["restaurantOpenFlag"] = 1;
+
+      //   } else {
+      //     file._doc["restaurantOpenFlag"] = 0;
+
+      //   }
+
+
+      // }
+
+      if (restaurantFind != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          restaurantFind
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getItemListForPerticularRestaurant: async (req, res) => {
+    try {
+
+      if (req.body.type == 'Sub-Category') {
+        var getItemFind = await db.item.find({ restaurantId: req.body.restaurantId });
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        var findFromItemCategoryList = await db.itemCategories.find({ subCategoryId: req.body.subCategoryId, itemId: { $in: itemListId } }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "totalAveargeReview",
+            "discountPercentage",
+            "restaurantId",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "price",
+            "typeOfFood",
+            "thaliFood",
+            "preparationTime"
+          ],
+        });
+      } else {
+
+        if (req.body.typeOfFood == 'Veg' || req.body.typeOfFood == 'Non-Veg') {
+          var filter = {
+            "typeOfFood": req.body.typeOfFood,
+            "restaurantId": req.body.restaurantId,
+            $or: [
+              {
+                "title": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+              {
+                "description": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+            ]
+          };
+        } else {
+          var filter = {
+            "restaurantId": req.body.restaurantId,
+            $or: [
+              {
+                "title": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+              {
+                "description": {
+                  "$regex": req.body.searchKeyword,
+                  "$options": "i"
+                }
+              },
+            ]
+          };
+        }
+
+        var getItemFind = await db.item.find(filter);
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        // var obj_ids = itemListId.map(function(_id) { return ObjectId(_id); });
+        // var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } })
+        var findFromItemCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+          path: "categoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        }).populate({
+          path: "itemId",
+          select: [
+            "title",
+            "totalAveargeReview",
+            "discountPercentage",
+            "restaurantId",
+            "description",
+            "image",
+            "variation",
+            "index",
+            "isActive",
+            "price",
+            "typeOfFood",
+            "thaliFood",
+            "preparationTime",
+            "createdAt",
+            "priceAfterDiscount"
+          ],
+        });
+      }
+
+      var SubCategoryLst = [];
+      if (findFromItemCategoryList.length > 0 && req.body.searchKeyword == '') {
+
+        var finalSubcategoryList = [];
+        for (var p = 0; p < findFromItemCategoryList.length; p++) {
+          if (findFromItemCategoryList[p].subCategoryId) {
+            if (p == 0) {
+              finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
+
+            }
+            var categoryFilter = loadDashItemFilter.filter(finalSubcategoryList, x => x._id === findFromItemCategoryList[p].subCategoryId._id);
+          }
+
+          if (categoryFilter == 0) {
+            finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
+          }
+        }
+
+
+      } else {
+        var getItemFind = await db.item.find({ "restaurantId": req.body.restaurantId });
+        var itemListId = [];
+        for (var i = 0; i < getItemFind.length; i++) {
+          itemListId.push(getItemFind[i]._id)
+        }
+        var subCategoryList = await db.itemCategories.find({ itemId: { $in: itemListId } }).populate({
+          path: "subCategoryId",
+          select: [
+            "title",
+            "index",
+            "isActive",
+          ],
+        });
+
+        var finalSubcategoryList = [];
+        for (var p = 0; p < subCategoryList.length; p++) {
+          if (subCategoryList[p].subCategoryId) {
+            if (p == 0) {
+              finalSubcategoryList.push(subCategoryList[p].subCategoryId)
+
+            }
+            var categoryFilter = loadDashItemFilter.filter(finalSubcategoryList, x => x._id === subCategoryList[p].subCategoryId._id);
+          }
+
+          if (categoryFilter == 0) {
+            finalSubcategoryList.push(subCategoryList[p].subCategoryId)
+          }
+        }
+
+
+      }
+
+      if (findFromItemCategoryList != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", {
+          itemDetils: findFromItemCategoryList,
+          subCategoryList: finalSubcategoryList,
+        });
+
+      } else {
+        sendResponse.to_user(res, 200, null, "No Data available", {
+          itemDetils: findFromItemCategoryList,
+          subCategoryList: SubCategoryLst,
+        });
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getSameLocationOrderFind: async (req, res) => {
+    try {
+      var orderDetails = req.body.orderDetails;
+      var adressIdList = [];
+      var addressIdFind = await db.address.find({ deliveryAddress: orderDetails.deliveryAddress.deliveryAddress });
+      for (var i = 0; i < addressIdFind.length; i++) {
+        adressIdList.push(addressIdFind[i]._id);
+      }
+      var getOrderList = await db.order.find({ "deliveryAddress": { $in: adressIdList } });
+      if (getOrderList.length > 0) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          getOrderList
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", getOrderList);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  newBulkFoodList: async (req, res) => {
+    try {
+      var filter = {
+        typeOfRestaurant: { $in: req.query.restaurantId },
+        // restaurantId: req.query.restaurantId
+        status: 0,
+      };
+
+      var obj = await db.bulkFood.find(filter).populate({
+        path: "userId",
+        select: [
+          "name",
+          "email",
+          "phone",
+
+        ],
+      });
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  advanceBookingUpdate: async (req, res) => {
+    try {
+      const filter = { _id: req.body.bulkMenuId };
+      bulkMenuList = JSON.parse(req.body.bulkMenuList);
+      var priceBidding = [];
+
+      for (var i = 0; i < bulkMenuList.length; i++) {
+
+        priceBidding.push({
+          bulkMenuId: bulkMenuList[i]._id,
+          restaurantId: req.body.restaurantId,
+          price: bulkMenuList[i].price
+        })
+      }
+
+      var findBulkFoodList = await db.bulkFood.findById(filter);
+      if (findBulkFoodList) {
+        for (var i = 0; i < findBulkFoodList.priceBidding.length; i++) {
+          priceBidding.push(findBulkFoodList.priceBidding[i]._doc)
+        }
+      }
+
+      var bulkFoodUpdateSuccess = await db.bulkFood.findByIdAndUpdate(filter, { priceBidding: priceBidding }, {
+        new: true,
+      });
+
+      if (!bulkFoodUpdateSuccess) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Not Found With Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated",
+          bulkFoodUpdateSuccess
+        );
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, e, "Something went wrong", null);
+    }
+  },
+  allOrderHistoryForDashBoard: async (req, res) => {
+    try {
+      var filterType = req.body.filterType
+      var today = new Date();
+
+      if (filterType == 'toDay') {
+        var dateFilter = {
+          createdAt: { $gte: new Date() }
+        }
+      } else if (filterType == 'Custom') {
+        var dateFilter = {
+          createdAt: { $gte: new Date(req.body.startDate), $lte: new Date(req.body.endDate) },
+        }
+      } else if (filterType == 'Week') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Month') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Quarterly') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Biannual') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      }
+
+      var obj = await db.order.find(dateFilter).populate({
+        path: "restaurant",
+        select: [
+          "name",
+          "description",
+          "image",
+          "area",
+          "address",
+          "deliveryCharges",
+          "reviewData",
+          "username",
+        ],
+      }).populate({
+        path: "orderItem",
+        select: [
+          "title",
+          "description",
+          "price",
+          "image",
+          "index",
+          "isActive",
+          "preparationTime",
+          "thaliFood",
+          "preparationTime",
+          "quantity"
+        ],
+      }).populate({
+        path: "user",
+        select: [
+          "name",
+          "email",
+          "role",
+          "phone",
+          "isActive"
+
+        ],
+      }).populate({
+        path: "deliveryAddress",
+        select: [
+          "details",
+          "deliveryAddress"
+        ],
+      }).populate({
+        path: "rider",
+        select: [
+          "name",
+          "phone",
+          "email",
+          "image"
+        ],
+      });
+      var allOrder = obj;
+      var newOrder = []
+      var deliveredOrder = []
+      var cancelOrder = []
+      var pendingToDeliveredOrder = []
+
+      function formatDate(date, filterType) {
+        var d = new Date(date)
+
+        if (filterType == "Week") {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate() - 7,
+            year = d.getFullYear();
+        } else if (filterType == "Month") {
+          month = "" + (d.getMonth()),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        } else if (filterType == 'Quarterly') {
+          if (d.getMonth() < 3) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 5),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 2),
+              year = d.getFullYear();
+          }
+        } else if (filterType == 'Biannual') {
+          if (d.getMonth() < 6) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 6),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 5),
+              year = d.getFullYear();
+          }
+        } else {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        }
+
+
+
+        if (month.length < 2) month = "0" + month;
+        if (day.length < 2) day = "0" + day;
+
+        return [year, month, day].join("-");
+      }
+
+      if (obj != "") {
+        for (var p = 0; p < obj.length; p++) {
+          for (var k = 0; k < obj[p].statuses.length; k++) {
+            if (obj[p].statuses[k].status == 1) {//New Order
+              newOrder.push(obj[p]);
+            } else if (obj[p].statuses[k].status == 7) {//Delivered
+              deliveredOrder.push(obj[p]);
+
+            } else if (obj[p].statuses[k].status == 9) {//Cancel Order
+              cancelOrder.push(obj[p]);
+
+            } else if (obj[p].statuses[k].status > 1 && obj[p].statuses[k].status < 7) {//Pending to delivered
+              pendingToDeliveredOrder.push(obj[p]);
+
+            }
+          }
+        }
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          {
+            orderDetails: {
+              allOrder: allOrder,
+              newOrder: newOrder,
+              deliveredOrder: deliveredOrder,
+              cancelOrder: cancelOrder,
+              pendingToDeliveredOrder: pendingToDeliveredOrder,
+
+              // profilePic: userData.profilePic,
+            },
+          }
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", allOrder);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  restaurantDetailsForDashBoard: async (req, res) => {
+    try {
+      var filterType = req.body.filterType
+      var today = new Date();
+
+      if (filterType == 'toDay') {
+        var dateFilter = {
+          createdAt: { $gte: new Date() }
+        }
+      } else if (filterType == 'Custom') {
+        var dateFilter = {
+          createdAt: { $gte: new Date(req.body.startDate), $lte: new Date(req.body.endDate) },
+        }
+      } else if (filterType == 'Week') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Month') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Quarterly') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Biannual') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      }
+
+      var obj = await db.restaurant.find(dateFilter);
+      var allRestaurant = obj;
+      var newRestaurant = []
+      var approveRestaurant = []
+      var rejectRestaurant = []
+      var todayActiveRestaurant = []
+      var todayInActiveRestaurant = []
+      var userList = await db.user.find(dateFilter);
+      function formatDate(date, filterType) {
+        var d = new Date(date)
+
+        if (filterType == "Week") {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate() - 7,
+            year = d.getFullYear();
+        } else if (filterType == "Month") {
+          month = "" + (d.getMonth()),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        } else if (filterType == 'Quarterly') {
+          if (d.getMonth() < 3) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 5),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 2),
+              year = d.getFullYear();
+          }
+        } else if (filterType == 'Biannual') {
+          if (d.getMonth() < 6) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 6),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 5),
+              year = d.getFullYear();
+          }
+        } else {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        }
+
+
+
+        if (month.length < 2) month = "0" + month;
+        if (day.length < 2) day = "0" + day;
+
+        return [year, month, day].join("-");
+      }
+
+      if (obj != "") {
+        for (var p = 0; p < obj.length; p++) {
+          if (obj[p].status == 0 && obj[p].isActive == false) {//New Restaurant
+            newRestaurant.push(obj[p]);
+          }
+          if (obj[p].status == 1) {//Approve restaurant
+            approveRestaurant.push(obj[p]);
+
+          }
+          if (obj[p].status == 2 && obj[p].isActive == false) {//Reject Restaurant
+            rejectRestaurant.push(obj[p]);
+
+          }
+          if (obj[p].status == 1 && obj[p].isActive == true) {//Todays Active Restaurant
+            todayActiveRestaurant.push(obj[p]);
+
+          }
+          if (obj[p].status == 1 && obj[p].isActive == false) {//Todays InActive Restaurant
+            todayInActiveRestaurant.push(obj[p]);
+
+          }
+
+        }
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          {
+            restaurantDetails: {
+              allRestaurant: allRestaurant,
+              newRestaurant: newRestaurant,
+              approveRestaurant: approveRestaurant,
+              rejectRestaurant: rejectRestaurant,
+              todayActiveRestaurant: todayActiveRestaurant,
+              todayInActiveRestaurant: todayInActiveRestaurant,
+              userList: userList,
+              // profilePic: userData.profilePic,
+            },
+          }
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", allRestaurant);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  riderDetailsForDashBoard: async (req, res) => {
+    try {
+      var filterType = req.body.filterType
+      var today = new Date();
+
+      if (filterType == 'toDay') {
+        var dateFilter = {
+          createdAt: { $gte: new Date() }
+        }
+      } else if (filterType == 'Custom') {
+        var dateFilter = {
+          createdAt: { $gte: new Date(req.body.startDate), $lte: new Date(req.body.endDate) },
+        }
+      } else if (filterType == 'Week') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Month') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Quarterly') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      } else if (filterType == 'Biannual') {
+        var dateValueFormatGet = formatDate(new Date(), filterType)
+        var dateFilter = {
+          createdAt: { $gte: new Date(dateValueFormatGet) },
+        }
+      }
+
+      var obj = await db.rider.find(dateFilter);
+      var allRider = obj;
+      var newRider = []
+      var approveRider = []
+      var rejectRider = []
+      var todayActiveRider = []
+      var todayInActiveRider = []
+      function formatDate(date, filterType) {
+        var d = new Date(date)
+
+        if (filterType == "Week") {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate() - 7,
+            year = d.getFullYear();
+        } else if (filterType == "Month") {
+          month = "" + (d.getMonth()),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        } else if (filterType == 'Quarterly') {
+          if (d.getMonth() < 3) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 5),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 2),
+              year = d.getFullYear();
+          }
+        } else if (filterType == 'Biannual') {
+          if (d.getMonth() < 6) {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() + 6),
+              year = d.getFullYear() - 1;
+          } else {
+            day = "" + d.getDate(),
+              month = "" + (d.getMonth() - 5),
+              year = d.getFullYear();
+          }
+        } else {
+          month = "" + (d.getMonth() + 1),
+            day = "" + d.getDate(),
+            year = d.getFullYear();
+        }
+
+
+
+        if (month.length < 2) month = "0" + month;
+        if (day.length < 2) day = "0" + day;
+
+        return [year, month, day].join("-");
+      }
+
+      if (obj != "") {
+        for (var p = 0; p < obj.length; p++) {
+          if (obj[p].status == 0 && obj[p].isActive == false) {//New Restaurant
+            newRider.push(obj[p]);
+          }
+          if (obj[p].status == 1) {//Approve restaurant
+            approveRider.push(obj[p]);
+
+          }
+          if (obj[p].status == 2 && obj[p].isActive == false) {//Reject Restaurant
+            rejectRider.push(obj[p]);
+
+          }
+          if (obj[p].status == 1 && obj[p].isActive == true) {//Todays Active Restaurant
+            todayActiveRider.push(obj[p]);
+
+          }
+          if (obj[p].status == 1 && obj[p].isActive == false) {//Todays InActive Restaurant
+            todayInActiveRider.push(obj[p]);
+
+          }
+
+        }
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          {
+            riderDetails: {
+              allRider: allRider,
+              newRider: newRider,
+              approveRider: approveRider,
+              rejectRider: rejectRider,
+              todayActiveRider: todayActiveRider,
+              todayInActiveRider: todayInActiveRider,
+            },
+          }
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", allRider);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  couponApplicationRule: async (req, res) => {
+    try {
+      var data = {
+        rule: req.body.rule,
+        value: req.body.value,
+
+      };
+      var couponApplicationRule = new db.couponApplicationRule(data);
+      await couponApplicationRule.save();
+      if (couponApplicationRule) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          couponApplicationRule
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", couponApplicationRule);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  couponValidation: async (req, res) => {
+    try {
+      var data = {
+        rule: req.body.rule,
+        option: req.body.option,
+        operator: req.body.operator,
+      };
+      var couponValidation = new db.couponValidation(data);
+      await couponValidation.save();
+      if (couponValidation) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          couponValidation
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", couponValidation);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getCouponValidationList: async (req, res) => {
+    try {
+      var obj = await db.couponValidation.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getCouponValidationDetails: async (req, res) => {
+    try {
+      var couponData = await db.couponValidation.findById({ _id: req.query.couponValidationId })
+      if (couponData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", couponData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  updateCouponValidation: async (req, res) => {
+    try {
+      const filter = { _id: req.body.couponValidationId };
+      const update = {
+        rule: req.body.rule,
+        option: req.body.option,
+        oparator: req.body.oparator,
+      };
+      var success = await db.couponValidation.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Coupon not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Coupon updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getCouponApplicationList: async (req, res) => {
+    try {
+      var obj = await db.couponApplicationRule.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getCouponApplicationDetails: async (req, res) => {
+    try {
+      var couponData = await db.couponApplicationRule.findById({ _id: req.query.couponApplicationId })
+      if (couponData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", couponData._doc);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  updateCouponApplication: async (req, res) => {
+    try {
+      const filter = { _id: req.body.couponApplicationId };
+      const update = {
+        rule: req.body.rule,
+        value: req.body.value,
+
+      };
+      var success = await db.couponApplicationRule.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Coupon not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Coupon updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addCouponCode: async (req, res) => {
+    try {
+      var data = {
+        typeOfCoupon: req.body.typeOfCoupon,
+        validation: req.body.validation,
+        application: req.body.application,
+        isActive: req.body.isActive,
+        discount: req.body.discount,
+        description: req.body.description,
+      };
+      var couponCodeRule = new db.couponCode(data);
+      await couponCodeRule.save();
+      if (couponCodeRule) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          couponCodeRule
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", couponCodeRule);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getcouponCodeIdList: async (req, res) => {
+    try {
+      var couponCodeData = await db.couponCode.find({})
+      if (couponCodeData != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", couponCodeData);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addcouponGroup: async (req, res) => {
+    try {
+      var data = {
+        code: req.body.code,
+        isActive: req.body.isActive,
+        couponGroupId: req.body.couponGroupId,
+        isConsumed: req.body.isConsumed,
+       
+      };
+      var couponGroupRule = new db.couponGroup(data);
+      await couponGroupRule.save();
+      if (couponGroupRule) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          couponGroupRule
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", couponGroupRule);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  sendEmail: async (req, res) => {
+    try {
+      var name = 'kishor swain';
+      var emailId= 'rajarajaindia48@gmail.com';
+      var message = 'Raj Kishor raja testing.';
+      var mailer = nodemailer.createTransport({
+        service: "gmail",//mailDbData.typeCode,
+        auth: {
+          user: "info@twamashrita.com",
+          pass: "rfvckszktcemicqo"
+
+        },
+      });
+      var email = {
+        // from: "info@5wh.com",
+        from: "Twamashrita Support<" + "rajarajaindia48@gmail.com"/* mailDbData.emailId */ + ">",
+        to: 'info@twamashrita.com',
+        subject: "Contact Form",
+        text: "Contact Form",
+        html:
+        "From : " + emailId + ",<br><br>"+
+        "Customer Name : " + name + ",<br>"+
+        "Customer Message : " + message + ",<br>"+
+        "<br>Thanks and Regards,<br>Twamashrita Food.",
+      };
+      mailer.sendMail(email, function (err) {
+        if (err) {
+          sendResponse.to_user(
+            res,
+            400,
+            err,
+            "incorrect email."
+          );
+          // return;
+        } else {
+          console.log(res);
+          // sendResponse.to_user(
+          //   res,
+          //   200,
+          //   null,
+          //   "OTP Sent to Your Email Id",
+          //   combined
+          // );
+          sendResponse.to_user(
+            res,
+            200,
+            null,
+            combined,
+            "OTP Sent to Your Email Id"
+          );
+        }
+      });
+
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  kmlToPolygons: async (req, res) => {
+   
+    try {
+      var DocUpload = [];
+      var imageArray = req.files;
+     
+      var j = 0;
+      if (imageArray["DocUpload"]) {
+        imageArray["DocUpload"].forEach((txt) => {
+          if (txt["mimetype"] == "text/xml") {
+            DocUpload.push({
+              text: txt["path"],
+              filename: imageArray.DocUpload[0].originalname,
+              fileType: imageArray.DocUpload[0].mimetype,
+            });
+            j++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload text,docs,excel,pdf file for text"
+            );
+          }
+        });
+      }
+      if(DocUpload[0]){
+
+      
+      const kml = fs.readFileSync(DocUpload[0].text, 'utf8');
+
+      const result = await parser.parseStringPromise(kml);
+      const placemarks = result.kml.Document[0].Placemark;
+      const polygonsInfo = placemarks.map((placemark) => {
+        const name = placemark.name[0];
+        const [namePart, region] = name.split(' ');
+        // const lookat = placemark.LookAt[0];
+        // const lat = parseFloat(lookat.latitude[0]);
+        // const lon = parseFloat(lookat.longitude[0]);
+  
+        const coordinatesText = placemark.Polygon[0].outerBoundaryIs[0].LinearRing[0].coordinates[0].trim();
+        const coordinates = coordinatesText.split(',0');
+        const polygon = coordinates.map((coordinate) => {
+          const [polygonLon, polygonLat] = coordinate.split(',').map(Number);
+          return {Lat:polygonLat, Lng:polygonLon};
+        });
+  
+        return {
+          name: namePart,
+          // lat,
+          // lon,
+          region,
+          polygon,
+        };
+      });
+      if (polygonsInfo) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          polygonsInfo
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", polygonsInfo);
+      }
+      // return JSON.stringify(polygonsInfo, null, 2);
+    }
+    } catch (err) {
+      console.error(err);
+    }
+  },
+  
+  // // Example usage
+  // const kmlFilePath = './Polygon.kml';
+  // kmlToPolygons(kmlFilePath).then((result) => {
+  //   console.log(result);
+  //   fs.writeFileSync('regions.json', result);
+  // });
+  deliveryZone: async (req, res) => {
+    try {
+      var DocUpload = [];
+      var imageArray = req.files;
+     
+      var j = 0;
+      if (imageArray["DocUpload"]) {
+        imageArray["DocUpload"].forEach((txt) => {
+          if (txt["mimetype"] == "text/xml") {
+            DocUpload.push({
+              text: txt["path"],
+              filename: imageArray.DocUpload[0].originalname,
+              fileType: imageArray.DocUpload[0].mimetype,
+            });
+            j++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload text,docs,excel,pdf file for text"
+            );
+          }
+        });
+      }
+
+      var data = {
+        deliveryZoneName: req.body.deliveryZoneName,
+        deliveryZoneLatiLong: req.body.deliveryZoneLatiLong,
+        zoneIsActive: req.body.zoneIsActive,
+        deliveryZoneFiles:DocUpload[0].text
+      };
+      var deliveryZone = new db.deliveryZone(data);
+      await deliveryZone.save();
+      if (deliveryZone) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          deliveryZone
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", deliveryZone);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getAlldeliveryZone: async (req, res) => {
+    try {
+      var deliveryZone = await db.deliveryZone.find({})
+      if (deliveryZone != "") {
+        sendResponse.to_user(res, 200, null, "Successfully", deliveryZone);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", deliveryZone);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  updateDeliveryZone: async (req, res) => {
+    try {
+      const filter = { _id: req.body.Id };
+      const update = {
+        deliveryZoneName: req.body.editdeliveryZoneName,
+        deliveryZoneLatiLong: req.body.editdeliveryZoneLatiLong,
+        zoneIsActive: req.body.editzoneIsActive,
+
+      };
+      var success = await db.deliveryZone.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Delivery Zone not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Updated",
+          success
+        );
+      }
+    } catch (e) {
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
