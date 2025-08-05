@@ -4,11 +4,7 @@ var mongoose = require("mongoose"),
     ObjectId = Schema.ObjectId,
     address = new Schema(
         {
-            location: {
-                type: ObjectId,
-                default: null,
-                ref: "point",
-            },
+          
             deliveryAddress: {
                 type: String,
                 default: null,

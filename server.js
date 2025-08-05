@@ -49,8 +49,14 @@ app.use("/user", require("./server/routes/user/userRoute"));
 // app.use(express.static("user"));
 
 app.use('/images', (req, res, next) => {
-  //get the original image path
-   var imagePath = "./" + decodeURIComponent(req.originalUrl);
+  let imageQuery = [];
+  imageQuery = req.originalUrl.split('?');
+//get the original image path
+var imagePath = "./" + decodeURIComponent(imageQuery[0]);
+
+
+//get the original image path
+  //  var imagePath = "./" + decodeURIComponent(req.originalUrl);
    var fileArry = imagePath.split("/").pop().split(".");
    var extension = fileArry[fileArry.length -1];
    if(extension.toLocaleLowerCase() == "jpeg" || extension.toLocaleLowerCase() == "jpg" 
@@ -66,30 +72,30 @@ app.use('/images', (req, res, next) => {
        imagePath = "./default_image/noImage.png";
      }
      //get the variables from the url
-     const width = req.query.width ? parseInt(req.query.width) : 700;
-     const height = req.query.height ? parseInt(req.query.height) : 500;
+     
+     const width = req.query.width ? parseInt(req.query.width) : 590;
+     const height = req.query.height ? parseInt(req.query.height) : 400;
     //  const top = req.query.top ? parseInt(req.query.top):30;
-    //  const crop = req.query.crop ? req.query.crop : "contain";
-    const crop = req.query.crop ? req.query.crop : "cover";
-     const quality = req.query.quality ? req.query.quality :100;
+    //  const crop = req.query.crop ? req.query.crop : "cover";
+    const crop = req.query.crop ? req.query.crop : "cover";//full video
+     const quality = req.query.quality ? req.query.quality :50;
      const roundedCorners = Buffer.from(
-       '<svg><rect x="0" y="0" width="'+width+'" height="'+height+'"/></svg>'
+       '<svg><rect x="0" y="0" width="'+width+'" height="'+height+'" rx="15" ry="15"/></svg>'
      );
     
          //create the stream — so basically read the path
      const stream = fs.createReadStream(imagePath);
+    //  resizeImage(imagePath);
      //transform the image based on our variable, then output using the quality
      const transform = Sharp().resize(width, height, {
-       fit: crop
+       fit: crop,background: { r: 93, g: 93, b:93, alpha: 0.5 }////colour:
      }).toFormat(format, {
        quality: parseInt(quality)
      }).composite([{
        input: roundedCorners,
        blend: 'dest-in',
        
-     }])//.toColourspace('b-w')
-     ;
-     
+     }]);
      //make sure the content type is set for the correct format.
      res.set("Content-Type", `image/${format}`);
      //then output the image

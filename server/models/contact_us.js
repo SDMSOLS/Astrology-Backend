@@ -20,10 +20,6 @@ var mongoose = require("mongoose"),
         type: String,
         default: null,
     },
-      subject: {
-        type: String,
-        default: "",
-      },
       description: {
         type: String,
         default: "",

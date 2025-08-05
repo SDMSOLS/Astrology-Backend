@@ -22,7 +22,9 @@ var uploadImage = uploadImg.fields([
   { name: "uploadImages", maxCount: 8 },
   { name: "foodImage", maxCount: 1 },
   { name: "restaurantImage", maxCount: 1 },
-  { name: "DocUpload", maxCount: 1 }
+  { name: "DocUpload", maxCount: 1 },
+  { name: "leftHandPicture", maxCount: 1 },
+  { name: "rightHandPicture", maxCount: 1 },
 
 
 ]);
@@ -50,25 +52,8 @@ router.route("/area").get(admin.area);
 
 router.route("/getFoodType").get(admin.getFoodType);
 
-
-router.route("/createVariantSave")
-  .post(uploadImage, admin.createVariantSave);
-
-router.route("/createNewAddOn")
-  .post(uploadImage, admin.createNewAddOn);
-
-router.route("/createNewAddonGroup")
-  .post(uploadImage, admin.createNewAddonGroup);
-
-
-router.route("/getAddonGroupData")
-  .post(uploadImage, admin.getAddonGroupData);
-
-router.route("/getAddonData")
-  .post(uploadImage, admin.getAddonData);
-
-router.route("/saveItemDetails")
-  .post(uploadImage, admin.saveItemDetailsNew);
+router.route("/saveProductDetails")
+  .post(uploadImage, admin.saveProductDetailsNew);
 
 router.route("/updateItemDetails")
   .put(uploadImage, admin.updateItemDetails);
@@ -121,8 +106,8 @@ router.route("/faq/:id").delete(
   admin.deleteFaq);
 
 router
-  .route("/getResturantRelatedProduct")
-  .post(uploadImage, admin.getResturantRelatedProduct);
+  .route("/getProductList")
+  .post(uploadImage, admin.getProductList);
 
 router
   .route("/getItemListInCategoryId")
@@ -188,16 +173,26 @@ router
   .route("/getItemCategoryList")
   .get(uploadImage, admin.getItemCategoryList);
 
-router.route("/banner")
-  .get(uploadImage, admin.getBanner)
-  .post(uploadImage, admin.addBanner)
-  .put(uploadImage, admin.updateBanner);
+router.route("/blogs")
+  .get(uploadImage, admin.getblogs)
+  .post(uploadImage, admin.addblogs)
+  .put(uploadImage, admin.updateblogs);
 
-router.route("/findBanner").get(admin.findBanner);
+  router.route("/gemological-and-rudraksha")
+  .get(uploadImage, admin.getgemologicalAndRudraksha)
+  .post(uploadImage, admin.addgemologicalAndRudraksha)
+  .put(uploadImage, admin.editgemologicalAndRudraksha);
 
-router.route("/banner/:id").delete(
+  router.route("/gemological-and-rudraksha/:id").delete(
+    // verifyAdmin.authenticateAdmin, 
+    admin.deletegemologicalAndRudraksha);
+  
+
+router.route("/findblogs").get(admin.findblogs);
+
+router.route("/blogs/:id").delete(
   // verifyAdmin.authenticateAdmin, 
-  admin.deleteBanner);
+  admin.deleteblogs);
 
 router.route("/auditRestaurant")
   .post(uploadImage, admin.auditRestaurant)
@@ -257,6 +252,11 @@ router.route("/restaurantDetailsUpdate")
   router.route("/category")
    .get(admin.getCategory)
   .post(uploadImage, admin.addCategory);
+  // .put(uploadImage, user.updateCategory);
+
+router.route("/vastu-sastra-category")
+   .get(admin.getVastuSastraCategory)
+  .post(uploadImage, admin.addVastuSastraCategory);
   // .put(uploadImage, user.updateCategory);
 
 
@@ -336,8 +336,133 @@ router.route("/restaurantDetailsUpdate")
   .post(uploadImage, admin.kmlToPolygons);
 
   
+  router.route("/VisionMission")
+  .get(admin.getVisionMission)
+  .post(uploadImage, admin.addVisionMission)
+  .put(uploadImage, admin.updateVisionMission);
   
+  router.route("/getContactUsList")
+  .get(uploadImage, admin.getContactUsList);
+
+  router.route("/e-book")
+  .get(uploadImage, admin.getEBook)
+  .post(uploadImage, admin.addEBook)
+   .put(uploadImage, admin.updateEBook);
+
+
+   router.route("/Nakhyatra")
+  .get(admin.getNakhyatra)
+  .post(uploadImage, admin.addNakhyatra)
+  .put(uploadImage, admin.updateNakhyatra);
+
+
+  router.route("/rasi")
+   .get(uploadImage, admin.getRasi)
+  .post(uploadImage, admin.addRasi)
+  .put(uploadImage, admin.updateRasi);
+
+  router.route("/findRasi").get(admin.findRasi);
+
+  router.route("/getAppointment")
+  .get(uploadImage, admin.getAppointment)
   
+ router.route("/book-appointment")
+  .put(uploadImage, admin.updateAppointment)
+  
+  router.route("/gallery")
+  .get(admin.getGallery)
+  .post(uploadImage, admin.addGallery)
+  .put(uploadImage, admin.updateGallery);
   
 
+  router.route("/consultantService")
+ .get(admin.getConsultantService)
+ .post(uploadImage, admin.addConsultantService)
+ .put(uploadImage, admin.updateConsultantService);
+
+ router.route("/showNumberlogyResult")
+ .post(uploadImage, admin.showNumberlogyResult);
+
+  router.route("/vehicleNumerologyResult")
+ .post(uploadImage, admin.vehicleNumerologyResult);
+
+ router.route("/aboutOfGlory")
+ .get(admin.getAboutOfGlory)
+ .post(uploadImage, admin.addAboutOfGlory)
+ .put(uploadImage, admin.updateAboutOfGlory);
+ 
+ router.route("/worshipping")
+ .get(admin.getWorshipping)
+ .post(uploadImage, admin.addWorshipping)
+ .put(uploadImage, admin.updateWorshipping);
+
+ router.route("/oneStopDestination")
+ .get(admin.getOneStopDestination)
+ .post(uploadImage, admin.addOneStopDestination)
+ .put(uploadImage, admin.updateOneStopDestination);
+
+ router.route("/webnair")
+ .get(admin.getWebnair)
+ .post(uploadImage, admin.addWebnair)
+ .put(uploadImage, admin.updateWebnair);
+
+ router.route("/meditatingThoughts")
+ .get(admin.getMeditatingThoughts)
+ .post(uploadImage, admin.addMeditatingThoughts)
+ .put(uploadImage, admin.updateMeditatingThoughtsr);
+
+
+
+ router.route("/spirituality")
+ .get(admin.getSpirituality)
+ .post(uploadImage, admin.addSpirituality)
+ .put(uploadImage, admin.updateSpirituality);
+
+ router.route("/vastuShastraEntry")
+ .get(admin.getVastuShastraEntry)
+ .post(uploadImage, admin.addVastuShastraEntry)
+ .put(uploadImage, admin.updateVastuShastraEntry);
+
+ router.route("/summary-chart-of-numbers")
+ .get(admin.getSummaryChartOfNumbers)
+ .post(uploadImage, admin.addSummaryChartOfNumbers)
+ .put(uploadImage, admin.editSummaryChartOfNumbers);
+
+
+ router.route("/summary-chart-of-months")
+ .get(admin.getSummaryChartOfMonths)
+ .post(uploadImage, admin.addSummaryChartOfMonths)
+ .put(uploadImage, admin.editSummaryChartOfMonths);
+
+
+   router.route("/palmistry-sign")
+  .get(admin.getPalmistrySign)
+  .post(uploadImage, admin.addPalmistrySign)
+  .put(uploadImage, admin.updatePalmistrySign);
+
+  router.route("/homePageSlider")
+  .get(admin.getHomePageSlider)
+  .post(uploadImage, admin.addHomePageSlider)
+  .put(uploadImage, admin.updateHomePageSlider);
+
+  router.route("/annuallyPlanetaryEphemeris")
+  .get(admin.getAnnuallyPlanetaryEphemeris)
+  .post(uploadImage, admin.addAnnuallyPlanetaryEphemeris)
+  .put(uploadImage, admin.updateAnnuallyPlanetaryEphemeris);
+
+  router.route("/myMottoMyCode")
+  .get(admin.getMyMottoMyCode)
+  .post(uploadImage, admin.addMyMottoMyCode)
+  .put(uploadImage, admin.updateMyMottoMyCode);
+
+  router.route("/auspiciousHints")
+  .get(admin.getAuspiciousHints)
+  .post(uploadImage, admin.addAuspiciousHints)
+  .put(uploadImage, admin.updateAuspiciousHints);
+
+  router.route("/palmistryResults")
+  .get(admin.getPalmistryResults)
+  .post(uploadImage, admin.addPalmistryResults)
+  .put(uploadImage, admin.updatePalmistryResults);
+ 
 module.exports = router;

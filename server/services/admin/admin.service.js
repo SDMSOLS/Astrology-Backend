@@ -13,7 +13,6 @@ var loadDashItemFilter = require('lodash');
 var nodemailer = require("nodemailer");
 var random = require("random-number-generator");
 var generator = require("generate-password");
-var itemPriceDiscountCommon = require("./itemPriceDiscountCommon");
 var fs = require("fs");
 const xml2js = require('xml2js');
 const parser = new xml2js.Parser();
@@ -188,6 +187,42 @@ module.exports = {
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
+  getVastuSastraCategory: async (req, res) => {
+    try {
+      var getCategory = await db.vastuSastraCategory.find({});
+      if (getCategory) {
+        sendResponse.to_user(res, 200, null, "get successfully", getCategory);
+      } else {
+        sendResponse.to_user(res, 404, "not found", " No List Found", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addVastuSastraCategory: async (req, res) => {
+    try {
+      var data = {
+        title: req.body.title,
+      };
+      var success = await db.vastuSastraCategory(data);
+      await success.save();
+
+
+
+      if (success) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Added",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+
   getResturantProfile: async (req, res) => {
     try {
       var restaurantData = await db.restaurant.findById({ _id: req.query.restaurantId })
@@ -605,144 +640,13 @@ module.exports = {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  createNewAddOn: async (req, res) => {
-    try {
-      var optionsIdList = [];
-      var createNewOptionsData = {
-        title: req.body.title,
-        price: req.body.price,
-        type: req.body.foodType,
-        isAvailable: true,
-      }
-      var createNewOptionsDataSuccess = await db.orderOption(createNewOptionsData);
-      await createNewOptionsDataSuccess.save();
-      // if(createNewOptionsDataSuccess){
-      //   optionsIdList.push(createNewOptionsDataSuccess._id);
-      //   var createNewAddOnData = {
-      //     options: optionsIdList,
-      //   }
-      //   var createNewAddOnDataSuccess = await db.orderAddon(createNewAddOnData);
-      //   await createNewAddOnDataSuccess.save();
-      // }
-      if (createNewOptionsDataSuccess) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Submitted",
-          createNewOptionsDataSuccess
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  createNewAddonGroup: async (req, res) => {
-    try {
-      var optionsIdList = [];
-      // var createNewOptionsData = {
-      //   title: req.body.title,
-      //   price: req.body.price,
-      //   type: req.body.foodType,
-      //   isAvailable: true,
-      // }
-      // var createNewOptionsDataSuccess = await db.orderOption(createNewOptionsData);
-      // await createNewOptionsDataSuccess.save();
-      // if(createNewOptionsDataSuccess){
-      // optionsIdList.push(createNewOptionsDataSuccess._id);
-      var createNewAddOnData = {
-        // options: optionsIdList,
-        quantityMinimum: req.body.quantityMinimum,
-        quantityMaximum: req.body.quantityMaximum,
-        title: req.body.title,
-      }
-      var createNewAddOnDataSuccess = await db.orderAddon(createNewAddOnData);
-      await createNewAddOnDataSuccess.save();
-      // }
-      if (createNewAddOnDataSuccess) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Submitted",
-          createNewAddOnDataSuccess
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  createVariantSave: async (req, res) => {
-    try {
-      var createVariantOptionsData = {
-        title: req.body.title,
-        itemId: req.body.itemId,
-      }
-      var createVariantOptionsDataSuccess = await db.variationOption(createVariantOptionsData);
-      await createVariantOptionsDataSuccess.save();
-      if (createVariantOptionsDataSuccess) {
-        var createVariantData = {
-          title: req.body.title,
-          variationOptionId: createVariantOptionsDataSuccess._id,
-          additionalPrice: req.body.price
-        }
-        var createVariantDataSuccess = await db.variationValues(createVariantData);
-        await createVariantDataSuccess.save();
-      }
-      var addNewVariend = JSON.parse(req.body.addNewVariend);
-      if (addNewVariend.length > 0) {
-        for (var i = 0; i < addNewVariend.length; i++) {
-          var newVariantOptionsData = {
-            title: addNewVariend[i].variationOptionTitle,
-            itemId: req.body.itemId,
-          }
-          var newVariantOptionsDataSuccess = await db.variationOption(newVariantOptionsData);
-          await newVariantOptionsDataSuccess.save();
-          if (newVariantOptionsDataSuccess) {
-            var newVariantData = {
-              title: addNewVariend[i].variationOptionTitle,
-              variationOptionId: newVariantOptionsDataSuccess._id,
-              additionalPrice: addNewVariend[i].additionalPrice,
-            }
-            var newVariantDataSuccess = await db.variationValues(newVariantData);
-            await newVariantDataSuccess.save();
-          }
 
-        }
-      }
-      if (newVariantDataSuccess) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Submitted",
-          newVariantDataSuccess
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", createNewAddDataSuccess);
-      }
-    } catch (e) {
-      console.log(e);
-      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
-    }
-  },
-  saveItemDetailsNew: async (req, res) => {
+  saveProductDetailsNew: async (req, res) => {
     try {
       var itemDetailsData = JSON.parse(req.body.itemDetailsData)
       var allItemRelatedId = JSON.parse(req.body.allItemRelatedId)
       // var createVariantGroupData = JSON.parse(req.body.createVariantGroupData)
-      var thaliFood;
-      if (itemDetailsData.thaliFood == 'Yes') {
-        thaliFood = true;
-      } else {
-        thaliFood = false;
-      }
+
       var i = 0;
       var foodImage = [];
       var imageArray = req.files;
@@ -768,26 +672,14 @@ module.exports = {
           }
         });
       }
-      var priceAfterDiscount = await itemPriceDiscountCommon.customFilterMethod(
-        itemDetailsData.price, itemDetailsData.discountPercentage,
 
-      )
 
       var ItemDetailsData = {
         title: itemDetailsData.itemName,
-        // item: itemDetailsData.food,
         description: itemDetailsData.itemDescription,
         image: foodImage[0].Image,
         price: itemDetailsData.price ? itemDetailsData.price : 0,
-        priceAfterDiscount: priceAfterDiscount,
-        discountPercentage: itemDetailsData.discountPercentage,
-        preparationTime: itemDetailsData.preparationTime,
-        typeOfFood: itemDetailsData.typeOfFood,
-        thaliFood: thaliFood,
-        // packaging: itemDetailsData.packaging ? itemDetailsData.packaging : 0,
         isActive: itemDetailsData.isActive,
-        restaurantId: req.body.restaurantId,//'64f30312468856e952ab7376',
-        // variation: createVariantGroupDataSuccess._id
       }
       var itemDataSuccess = await db.item(ItemDetailsData);
       await itemDataSuccess.save();
@@ -991,12 +883,7 @@ module.exports = {
       var imageArray = req.files;
       var filePath;
       var i = 0;
-      var thaliFood;
-      if (req.body.thaliFood == 'Yes') {
-        thaliFood = true;
-      } else {
-        thaliFood = false;
-      }
+
 
       if (imageArray["foodImage"]) {
         imageArray["foodImage"].forEach(async (img) => {
@@ -1020,23 +907,15 @@ module.exports = {
           }
         });
       }
-      var priceAfterDiscount = await itemPriceDiscountCommon.customFilterMethod(
-        req.body.price, req.body.discountPercentage,
 
-      )
 
       const filter = { _id: req.body.itemId };
       const update = {
         title: req.body.title,
         price: req.body.price,
-        priceAfterDiscount: priceAfterDiscount,
         description: req.body.itemDescription,
         image: filePath,
-        discountPercentage: req.body.discountPercentage,
-        preparationTime: req.body.preparationTime,
-        typeOfFood: req.body.typeOfFood,
         isActive: req.body.isActive,
-        thaliFood: thaliFood,
       };
       var success = await db.item.findByIdAndUpdate(filter, update, {
         new: true,
@@ -1108,11 +987,8 @@ module.exports = {
               "title",
               "description",
               "image",
-              "variation",
               "index",
               "isActive",
-              "thaliFood",
-              "preparationTime"
             ],
           },
         ],
@@ -1210,7 +1086,6 @@ module.exports = {
               "title",
               "description",
               "image",
-              "variation",
               "index",
               "isActive",
               "price",
@@ -1392,12 +1267,9 @@ module.exports = {
           "title",
           "description",
           "image",
-          "variation",
           "index",
           "isActive",
           "price",
-          "thaliFood",
-          "preparationTime"
         ],
       });
       for (var p = 0; p < findFromItemCategoryList.length; p++) {
@@ -1735,57 +1607,10 @@ module.exports = {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  getResturantRelatedProduct: async (req, res) => {
+  getProductList: async (req, res) => {
     try {
-      // let date = new Date();
-
-      // let hours = date.getHours();
-      // let minutes = date.getMinutes();
-
-      // // Check whether AM or PM
-      // let newformat = hours >= 12 ? 'PM' : 'AM';
-
-      // // Find current hour in AM-PM Format
-      // hours = hours % 12;
-
-      // // To display "0" as "12"
-      // hours = hours ? hours : 12;
-      // minutes = minutes < 10 ? '0' + minutes : minutes;
-
-      // var finalDateValue = hours + ':' + minutes + ' ' + newformat;
-      // var hour = hours;
-
-      var filterData = {
-        isActive: true,
-        status: 1,
-        _id: req.body.restaurantId,
-        $or: [
-          {
-            "city.name": {
-              $regex: ".*" + req.body.city + ".*",
-              $options: "si",
-            },
-          },
-
-        ],
-
-      }
-
-      var restaurantDetails = await db.restaurant.find(filterData);
-
-
-      // var openTimeInrest = restaurantDetails["openTime"].slice(0, 2);
-      // if (Number(hour) > Number(openTimeInrest)) {
-      //   restaurantDetails._doc["restaurantOpenFlag"] = 1;
-
-      // } else {
-      //   restaurantDetails._doc["restaurantOpenFlag"] = 0;
-
-      // }
-
       if (req.body.type == 'Sub-Category') {
-        var restaurantDetails = await db.restaurant.find({ _id: req.body.restaurantId });
-        var getItemFind = await db.item.find({ restaurantId: req.body.restaurantId });
+        var getItemFind = await db.item.find({ isActive: true, });
         var itemListId = [];
         for (var i = 0; i < getItemFind.length; i++) {
           itemListId.push(getItemFind[i]._id)
@@ -1809,60 +1634,32 @@ module.exports = {
           select: [
             "title",
             "totalAveargeReview",
-            "discountPercentage",
             "restaurantId",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
             "price",
-            "typeOfFood",
-            "thaliFood",
-            "preparationTime"
           ],
         });
       } else {
-
-        if (req.body.typeOfFood == 'Veg' || req.body.typeOfFood == 'Non-Veg') {
-          var filter = {
-            "typeOfFood": req.body.typeOfFood,
-            "restaurantId": req.body.restaurantId,
-            $or: [
-              {
-                "title": {
-                  "$regex": req.body.searchKeyword,
-                  "$options": "i"
-                }
-              },
-              {
-                "description": {
-                  "$regex": req.body.searchKeyword,
-                  "$options": "i"
-                }
-              },
-            ]
-          };
-        } else {
-          var filter = {
-            "restaurantId": req.body.restaurantId,
-            $or: [
-              {
-                "title": {
-                  "$regex": req.body.searchKeyword,
-                  "$options": "i"
-                }
-              },
-              {
-                "description": {
-                  "$regex": req.body.searchKeyword,
-                  "$options": "i"
-                }
-              },
-            ]
-          };
-        }
-
+        var filter = {
+          "isActive": true,
+          $or: [
+            {
+              "title": {
+                "$regex": req.body.searchKeyword,
+                "$options": "i"
+              }
+            },
+            {
+              "description": {
+                "$regex": req.body.searchKeyword,
+                "$options": "i"
+              }
+            },
+          ]
+        };
         var getItemFind = await db.item.find(filter);
         var itemListId = [];
         for (var i = 0; i < getItemFind.length; i++) {
@@ -1893,45 +1690,24 @@ module.exports = {
             "restaurantId",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
             "price",
-            "typeOfFood",
-            "thaliFood",
-            "preparationTime"
+            "priceAfterDiscount"
           ],
-        });
+        })
       }
 
-
-
-
-      // var itemData = await db.item
-      //   .find({
-      //     restaurantId: req.query._id,
-      //   }).populate({
-      //     path: "restaurantId",
-      //     select: [
-      //       "name",
-      //       "image",
-      //       "address",
-      //       "location",
-      //       "area",
-      //     ],
-      //   })
       var SubCategoryLst = [];
       if (findFromItemCategoryList.length > 0 && req.body.searchKeyword == '') {
         // for (var j = 0; j < findFromItemCategoryList.length; j++) {
         //   SubCategoryLst.push(findFromItemCategoryList[j].subCategoryId);
         // }
-
         var finalSubcategoryList = [];
         for (var p = 0; p < findFromItemCategoryList.length; p++) {
           if (findFromItemCategoryList[p].subCategoryId) {
             if (p == 0) {
               finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
-
             }
             var categoryFilter = loadDashItemFilter.filter(finalSubcategoryList, x => x._id === findFromItemCategoryList[p].subCategoryId._id);
           }
@@ -1940,10 +1716,8 @@ module.exports = {
             finalSubcategoryList.push(findFromItemCategoryList[p].subCategoryId)
           }
         }
-
-
       } else {
-        var getItemFind = await db.item.find({ "restaurantId": req.body.restaurantId });
+        var getItemFind = await db.item.find({ "isActive": true });
         var itemListId = [];
         for (var i = 0; i < getItemFind.length; i++) {
           itemListId.push(getItemFind[i]._id)
@@ -1973,13 +1747,9 @@ module.exports = {
             finalSubcategoryList.push(subCategoryList[p].subCategoryId)
           }
         }
-
-
       }
-
       if (findFromItemCategoryList != "") {
         sendResponse.to_user(res, 200, null, "get successfully", {
-          restaurantDetails: restaurantDetails,
           itemDetils: findFromItemCategoryList,
           subCategoryList: finalSubcategoryList,
         });
@@ -1992,7 +1762,6 @@ module.exports = {
         // );
       } else {
         sendResponse.to_user(res, 200, null, "No Data available", {
-          restaurantDetails: restaurantDetails,
           itemDetils: findFromItemCategoryList,
           subCategoryList: SubCategoryLst,
         });
@@ -2027,11 +1796,8 @@ module.exports = {
             "title",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
-            "thaliFood",
-            "preparationTime"
           ],
         })
 
@@ -2830,11 +2596,8 @@ module.exports = {
             "title",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
-            "thaliFood",
-            "preparationTime"
           ],
         })
 
@@ -2880,15 +2643,10 @@ module.exports = {
             "title",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
             "price",
-            "discountPercentage",
-            "preparationTime",
             "typeOfFood",
-            "thaliFood",
-            "preparationTime"
 
           ],
         })
@@ -2944,15 +2702,10 @@ module.exports = {
           "title",
           "description",
           "image",
-          "variation",
           "index",
           "isActive",
           "price",
-          "discountPercentage",
-          "preparationTime",
           "typeOfFood",
-          "thaliFood",
-          "preparationTime"
         ],
       });
 
@@ -3011,7 +2764,7 @@ module.exports = {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  addBanner: async (req, res) => {
+  addblogs: async (req, res) => {
     try {
       var profilePicture = [];
       var imageArray = req.files;
@@ -3041,31 +2794,32 @@ module.exports = {
       }
       var data = {
         title: req.body.title,
-        date: req.body.date,
+        serviceType: serviceType,
+        description: req.body.description,
         profilePicture: filePath,
         status: 1,
       };
-      var banner = new db.banner(data);
-      await banner.save();
-      if (banner) {
+      var blogs = new db.blogs(data);
+      await blogs.save();
+      if (blogs) {
         sendResponse.to_user(
           res,
           200,
           null,
           "Submitted",
-          banner
+          blogs
         );
       } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", banner);
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", blogs);
       }
     } catch (e) {
       console.log(e);
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  getBanner: async (req, res) => {
+  getblogs: async (req, res) => {
     try {
-      var obj = await db.banner.find({});
+      var obj = await db.blogs.find({}).sort({ "status": 1 });
       if (obj != "") {
         sendResponse.to_user(res, 200, null, "get successfully", obj);
       } else {
@@ -3075,16 +2829,16 @@ module.exports = {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  findBanner: async (req, res) => {
+  findblogs: async (req, res) => {
     try {
-      var findBanner = await db.banner.findById({ _id: req.query.Id });
-      if (findBanner) {
+      var findblogs = await db.blogs.findById({ _id: req.query.Id });
+      if (findblogs) {
         sendResponse.to_user(
           res,
           200,
           null,
-          "Banner detail get successfully",
-          findBanner
+          "blogs detail get successfully",
+          findblogs
         );
       } else {
         sendResponse.to_user(
@@ -3099,7 +2853,7 @@ module.exports = {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
-  updateBanner: async (req, res) => {
+  updateblogs: async (req, res) => {
     try {
       var profilePicture = [];
       var imageArray = req.files;
@@ -3127,14 +2881,15 @@ module.exports = {
           }
         });
       }
-      const filter = { _id: req.body.bannerId };
+      const filter = { _id: req.body.blogId };
       const update = {
         title: req.body.title,
-        date: req.body.date,
+        serviceType: req.body.serviceType,
+        description: req.body.description,
         profilePicture: filePath,
         status: 1,
       };
-      var success = await db.banner.findByIdAndUpdate(filter, update, {
+      var success = await db.blogs.findByIdAndUpdate(filter, update, {
         new: true,
       });
       if (!success) {
@@ -3142,7 +2897,7 @@ module.exports = {
           res,
           404,
           "DATA_NOT_FOUND",
-          "Banner not found with this Id",
+          "blogs not found with this Id",
           null
         );
       } else {
@@ -3150,7 +2905,7 @@ module.exports = {
           res,
           200,
           null,
-          "Banner updated successfully ",
+          "blogs updated successfully ",
           success
         );
       }
@@ -3158,15 +2913,15 @@ module.exports = {
       sendResponse.to_user(res, 400, e, "Something went wrong");
     }
   },
-  deleteBanner: async (req, res) => {
+  deleteblogs: async (req, res) => {
     try {
-      var success = await db.banner.findByIdAndRemove(req.params.id);
+      var success = await db.blogs.findByIdAndRemove(req.params.id);
       if (!success) {
         sendResponse.to_user(
           res,
           404,
           "DATA_NOT_FOUND",
-          "Banner not found with this Id",
+          "blogs not found with this Id",
           null
         );
       } else {
@@ -3174,7 +2929,159 @@ module.exports = {
           res,
           200,
           null,
-          "Banner Deleted Successfully",
+          "blogs Deleted Successfully",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  getgemologicalAndRudraksha: async (req, res) => {
+    try {
+      var obj = await db.gemologicalAndRudraksha.find({}).sort({ "status": 1 });
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addgemologicalAndRudraksha: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        category: req.body.category,
+        title: req.body.title,
+        price: req.body.price,
+        description: req.body.description,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var gemologicalAndRudraksha = new db.gemologicalAndRudraksha(data);
+      await gemologicalAndRudraksha.save();
+      if (gemologicalAndRudraksha) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          gemologicalAndRudraksha
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", gemologicalAndRudraksha);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  editgemologicalAndRudraksha: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.gemologicalAndRudrakshaId };
+      const update = {
+        category: req.body.category,
+        title: req.body.title,
+        price: req.body.price,
+        description: req.body.description,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var success = await db.gemologicalAndRudraksha.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "blogs not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "blogs updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  deletegemologicalAndRudraksha: async (req, res) => {
+    try {
+      var success = await db.gemologicalAndRudraksha.findByIdAndRemove(req.params.id);
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "blogs not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "blogs Deleted Successfully",
           success
         );
       }
@@ -3294,40 +3201,7 @@ module.exports = {
   },
   getOrderList: async (req, res) => {
     try {
-      console.log(Date.now())
-      console.log(new Date())
-      if (req.query.status == 'All') {
-        var filter = {
-          restaurant: req.query.restaurantId,
-          // $or: [
-          //   {
-          //     "statuses[0].status": 1,
-          //   },
-          //   {
-          //     "statuses[0].status": 2,
-          //   },
-          // ],
-        };
-      } else {
-        var filter = {
-          restaurant: req.query.restaurantId,
-          // "statuses[0].status": req.query.status,
-        };
-      }
-
-      var obj = await db.order.find(filter).populate({
-        path: "restaurant",
-        select: [
-          "name",
-          "description",
-          "image",
-          "area",
-          "address",
-          "deliveryCharges",
-          "reviewData",
-          "username",
-        ],
-      }).populate({
+      var obj = await db.order.find({}).populate({
         path: "orderItem",
         select: [
           "title",
@@ -3357,126 +3231,19 @@ module.exports = {
           "details",
           "deliveryAddress"
         ],
-      }).populate({
-        path: "rider",
-        select: [
-          "name",
-          "phone",
-          "email",
-          "image"
-        ],
       });
-      // for (var i = 0; i < obj.length; i++) {
-      //   for (var j = 0; j < obj[i].address.length; j++) {
-      //     var addressName = await db.address.findOne({
-      //       _id: obj[i].address[j],
-      //     });
-      //     if (addressName) {
-      //       var addressId = addressName._id;
-      //       var deliveryAddress = addressName.deliveryAddress;
-      //       var label = addressName.label;
-      //       var selected = addressName.selected;
-      //       obj[i].address[j] = [addressId, deliveryAddress, label, selected];
-      //     }
-      //   }
-      // }
 
-      var finalOrderList = [];
-      var sendOrderList = []
-      var today = new Date();
-      var currentYear = today.getFullYear();
+
       if (obj != "") {
-
-        for (var i = 0; i < obj.length; i++) {
-          var canItPushToArray = true;
-          // const auditor = auditorsList[i];
-          // var offDaysAuditor = await db.offDaysAuditors.find({
-          //   newsAuditorId: auditor._id.toString(),
-          // });
-          if (obj[i].customerExpectationDate != []) {
-            obj[i].customerExpectationDate.forEach((element) => {
-              let leaveYear = element.getFullYear();
-              if (currentYear == leaveYear) {
-                var findDateIndex = obj[i].customerExpectationDate.findIndex(
-                  (findDate) =>
-                    formatDate(new Date(findDate)) === formatDate(new Date(today))
-                );
-
-                if (findDateIndex > -1) {
-                  canItPushToArray = false;
-                }
-              }
-            });
-          }
-          if (!canItPushToArray)
-            finalOrderList.push(obj[i]);
-
-          var findDateDateMatchIndex = obj[i].customerExpectationDate.findIndex(
-            (findDate) => formatDate(new Date(findDate)) === formatDate(new Date(today))
-          );
-
-          // var finalOrders = obj[i].customerExpectationDate.filter(function(el) {
-          //   return finalOrderList.indexOf(el) < 0;
-          // });
-        }
-        if (req.query.status == 'All') {
-          var status = 1;
-        } else {
-          var status = req.query.status
-        }
-
-
-
-        for (var p = 0; p < finalOrderList.length; p++) {
-          for (var k = 0; k < finalOrderList[p].statuses.length; k++) {
-            if (k == findDateDateMatchIndex) {
-              if (finalOrderList[p].statuses[k].status == status || (req.query.status == 'All' && finalOrderList[p].statuses[k].status < 3)) {
-                finalOrderList[p].statuses = finalOrderList[p].statuses[k]
-                finalOrderList[p].orderStatuses = finalOrderList[p].orderStatuses[k]
-                finalOrderList[p].customerExpectationDate = finalOrderList[p].customerExpectationDate[k]
-
-                sendOrderList.push(finalOrderList[p])
-              }
-            }
-          }
-        }
-
-        //end of off days check
-        function formatDate(date) {
-          var d = new Date(date),
-            month = "" + (d.getMonth() + 1),
-            day = "" + d.getDate(),
-            year = d.getFullYear();
-
-          if (month.length < 2) month = "0" + month;
-          if (day.length < 2) day = "0" + day;
-
-          return [year, month, day].join("-");
-        }
-        // obj.forEach((element) => {
-        //   let leaveYear = element._doc.customerExpectationDate[0].year;
-        //   if (currentYear == leaveYear) {
-        //     var findDateIndex = element._doc.customerExpectationDate[0].leaveDays.findIndex(
-        //       (leaveDay) =>
-        //         formatDate(new Date(leaveDay)) === formatDate(new Date(today))
-        //     );
-
-        //     if (findDateIndex > -1) {
-        //       canItPushToArray = false;
-        //     }
-        //   }
-        // });
-
-
         sendResponse.to_user(
           res,
           200,
           null,
           "get successfully",
-          sendOrderList
+          obj
         );
       } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", sendOrderList);
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
       }
     } catch (e) {
       sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
@@ -4619,16 +4386,16 @@ module.exports = {
   },
   addServiceFee: async (req, res) => {
     try {
-      
-      var findserviceFeeDetails = await db.serviceFee.findOne({ serviceType: req.body.serviceType,isActive: true })
-      if(findserviceFeeDetails){
+
+      var findserviceFeeDetails = await db.serviceFee.findOne({ serviceType: req.body.serviceType, isActive: true })
+      if (findserviceFeeDetails) {
         var serviceFeeUpdateData = {
           isActive: false,
         }
         var userUserRoleUpdateSuccess = await db.serviceFee.findByIdAndUpdate({ _id: findserviceFeeDetails._id }, serviceFeeUpdateData, {
           new: true,
         });
-        
+
       }
       var data = {
         serviceType: req.body.serviceType,
@@ -4750,18 +4517,13 @@ module.exports = {
         select: [
           "title",
           "totalAveargeReview",
-          "discountPercentage",
           "restaurantId",
           "description",
           "image",
-          "variation",
           "index",
           "isActive",
           "price",
           "typeOfFood",
-          "thaliFood",
-          "preparationTime",
-          "priceAfterDiscount"
         ],
       });
 
@@ -4868,17 +4630,13 @@ module.exports = {
           select: [
             "title",
             "totalAveargeReview",
-            "discountPercentage",
             "restaurantId",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
             "price",
             "typeOfFood",
-            "thaliFood",
-            "preparationTime"
           ],
         });
       } else {
@@ -4948,19 +4706,14 @@ module.exports = {
           select: [
             "title",
             "totalAveargeReview",
-            "discountPercentage",
             "restaurantId",
             "description",
             "image",
-            "variation",
             "index",
             "isActive",
             "price",
             "typeOfFood",
-            "thaliFood",
-            "preparationTime",
             "createdAt",
-            "priceAfterDiscount"
           ],
         });
       }
@@ -5794,7 +5547,7 @@ module.exports = {
         isActive: req.body.isActive,
         couponGroupId: req.body.couponGroupId,
         isConsumed: req.body.isConsumed,
-       
+
       };
       var couponGroupRule = new db.couponGroup(data);
       await couponGroupRule.save();
@@ -5817,7 +5570,7 @@ module.exports = {
   sendEmail: async (req, res) => {
     try {
       var name = 'kishor swain';
-      var emailId= 'rajarajaindia48@gmail.com';
+      var emailId = 'rajarajaindia48@gmail.com';
       var message = 'Raj Kishor raja testing.';
       var mailer = nodemailer.createTransport({
         service: "gmail",//mailDbData.typeCode,
@@ -5834,10 +5587,10 @@ module.exports = {
         subject: "Contact Form",
         text: "Contact Form",
         html:
-        "From : " + emailId + ",<br><br>"+
-        "Customer Name : " + name + ",<br>"+
-        "Customer Message : " + message + ",<br>"+
-        "<br>Thanks and Regards,<br>Twamashrita Food.",
+          "From : " + emailId + ",<br><br>" +
+          "Customer Name : " + name + ",<br>" +
+          "Customer Message : " + message + ",<br>" +
+          "<br>Thanks and Regards,<br>Twamashrita Food.",
       };
       mailer.sendMail(email, function (err) {
         if (err) {
@@ -5873,11 +5626,11 @@ module.exports = {
     }
   },
   kmlToPolygons: async (req, res) => {
-   
+
     try {
       var DocUpload = [];
       var imageArray = req.files;
-     
+
       var j = 0;
       if (imageArray["DocUpload"]) {
         imageArray["DocUpload"].forEach((txt) => {
@@ -5898,53 +5651,53 @@ module.exports = {
           }
         });
       }
-      if(DocUpload[0]){
+      if (DocUpload[0]) {
 
-      
-      const kml = fs.readFileSync(DocUpload[0].text, 'utf8');
 
-      const result = await parser.parseStringPromise(kml);
-      const placemarks = result.kml.Document[0].Placemark;
-      const polygonsInfo = placemarks.map((placemark) => {
-        const name = placemark.name[0];
-        const [namePart, region] = name.split(' ');
-        // const lookat = placemark.LookAt[0];
-        // const lat = parseFloat(lookat.latitude[0]);
-        // const lon = parseFloat(lookat.longitude[0]);
-  
-        const coordinatesText = placemark.Polygon[0].outerBoundaryIs[0].LinearRing[0].coordinates[0].trim();
-        const coordinates = coordinatesText.split(',0');
-        const polygon = coordinates.map((coordinate) => {
-          const [polygonLon, polygonLat] = coordinate.split(',').map(Number);
-          return {Lat:polygonLat, Lng:polygonLon};
+        const kml = fs.readFileSync(DocUpload[0].text, 'utf8');
+
+        const result = await parser.parseStringPromise(kml);
+        const placemarks = result.kml.Document[0].Placemark;
+        const polygonsInfo = placemarks.map((placemark) => {
+          const name = placemark.name[0];
+          const [namePart, region] = name.split(' ');
+          // const lookat = placemark.LookAt[0];
+          // const lat = parseFloat(lookat.latitude[0]);
+          // const lon = parseFloat(lookat.longitude[0]);
+
+          const coordinatesText = placemark.Polygon[0].outerBoundaryIs[0].LinearRing[0].coordinates[0].trim();
+          const coordinates = coordinatesText.split(',0');
+          const polygon = coordinates.map((coordinate) => {
+            const [polygonLon, polygonLat] = coordinate.split(',').map(Number);
+            return { Lat: polygonLat, Lng: polygonLon };
+          });
+
+          return {
+            name: namePart,
+            // lat,
+            // lon,
+            region,
+            polygon,
+          };
         });
-  
-        return {
-          name: namePart,
-          // lat,
-          // lon,
-          region,
-          polygon,
-        };
-      });
-      if (polygonsInfo) {
-        sendResponse.to_user(
-          res,
-          200,
-          null,
-          "Submitted",
-          polygonsInfo
-        );
-      } else {
-        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", polygonsInfo);
+        if (polygonsInfo) {
+          sendResponse.to_user(
+            res,
+            200,
+            null,
+            "Submitted",
+            polygonsInfo
+          );
+        } else {
+          sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", polygonsInfo);
+        }
+        // return JSON.stringify(polygonsInfo, null, 2);
       }
-      // return JSON.stringify(polygonsInfo, null, 2);
-    }
     } catch (err) {
       console.error(err);
     }
   },
-  
+
   // // Example usage
   // const kmlFilePath = './Polygon.kml';
   // kmlToPolygons(kmlFilePath).then((result) => {
@@ -5955,7 +5708,7 @@ module.exports = {
     try {
       var DocUpload = [];
       var imageArray = req.files;
-     
+
       var j = 0;
       if (imageArray["DocUpload"]) {
         imageArray["DocUpload"].forEach((txt) => {
@@ -5981,7 +5734,7 @@ module.exports = {
         deliveryZoneName: req.body.deliveryZoneName,
         deliveryZoneLatiLong: req.body.deliveryZoneLatiLong,
         zoneIsActive: req.body.zoneIsActive,
-        deliveryZoneFiles:DocUpload[0].text
+        deliveryZoneFiles: DocUpload[0].text
       };
       var deliveryZone = new db.deliveryZone(data);
       await deliveryZone.save();
@@ -6044,6 +5797,2783 @@ module.exports = {
       }
     } catch (e) {
       sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addVisionMission: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        type: req.body.type,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var visionMission = new db.visionMission(data);
+      await visionMission.save();
+      if (visionMission) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          visionMission
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", visionMission);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getVisionMission: async (req, res) => {
+    try {
+      var obj = await db.visionMission.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateVisionMission: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.visionMissionId };
+      const update = {
+        title: req.body.title,
+        type: req.body.type,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var success = await db.visionMission.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "visionMission not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  getContactUsList: async (req, res) => {
+    try {
+      var obj = await db.contact_us.find({}).sort({ "createdAt": -1 });;
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addEBook: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        price: req.body.price,
+        description: req.body.description,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var eBooks = new db.eBook(data);
+      await eBooks.save();
+      if (eBooks) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          eBooks
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", eBooks);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getEBook: async (req, res) => {
+    try {
+      var obj = await db.eBook.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  findEBook: async (req, res) => {
+    try {
+      var findeBook = await db.eBook.findById({ _id: req.query.Id });
+      if (findeBook) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "eBook detail get successfully",
+          findeBook
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Recipes Not Found from this Id",
+          null
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateEBook: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.eBookId };
+      const update = {
+        title: req.body.title,
+        price: req.body.price,
+        description: req.body.description,
+        profilePicture: filePath,
+        status: 1,
+      };
+      var success = await db.eBook.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "eBook not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "eBook updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  deleteEBook: async (req, res) => {
+    try {
+      var success = await db.eBook.findByIdAndRemove(req.params.id);
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "eBook not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "eBook Deleted Successfully",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getNakhyatra: async (req, res) => {
+    try {
+      var obj = await db.Nakhyatra.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addNakhyatra: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var Nakhyatra = new db.Nakhyatra(data);
+      await Nakhyatra.save();
+      if (Nakhyatra) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          Nakhyatra
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", Nakhyatra);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateNakhyatra: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.nakhyatraId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var success = await db.Nakhyatra.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "visionMission not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addRasi: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        fromDate: req.body.fromDate,
+        toDate: req.body.toDate,
+        description: req.body.description,
+        nakhyatraId: req.body.nakhyatraId.split(','),
+        profilePicture: filePath,
+        status: 1,
+      };
+      var rasi = new db.rasi(data);
+      await rasi.save();
+      if (rasi) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          rasi
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", rasi);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getRasi: async (req, res) => {
+    try {
+      var obj = await db.rasi.find({}).populate({
+        path: "nakhyatraId",
+        select: [
+          "title",
+          "uploadImages",
+          "description",
+        ],
+      });
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  updateRasi: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.rasiId };
+      const update = {
+        title: req.body.title,
+        fromDate: req.body.fromDate,
+        toDate: req.body.toDate,
+        description: req.body.description,
+        nakhyatraId: req.body.nakhyatraId.split(','),
+        profilePicture: filePath,
+      };
+      var success = await db.rasi.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "rasi not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "rasi updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  findRasi: async (req, res) => {
+    try {
+      var obj = await db.rasi.find({ status: req.query.status }).populate({
+        path: "nakhyatraId",
+        select: [
+          "title",
+          "uploadImages",
+          "description",
+        ],
+      });
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getAppointment: async (req, res) => {
+    try {
+      var obj = await db.appointment.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateAppointment: async (req, res) => {
+    try {
+
+      const filter = { _id: req.body.appointmentId };
+      const update = {
+        name: req.body.fullName,
+        email: req.body.emailId,
+        phone: req.body.mobileNo,
+        appointmentDate: req.body.appointmentDate,
+        language: req.body.language,
+        appointmentTime: req.body.slotTime,
+        status: 1,
+
+      };
+      var success = await db.appointment.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "appointment not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "appointment updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addGallery: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        galleryType: req.body.galleryType,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var gallery = new db.gallery(data);
+      await gallery.save();
+      if (gallery) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          gallery
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", gallery);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getGallery: async (req, res) => {
+    try {
+      var obj = await db.gallery.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateGallery: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.galleryId };
+      const update = {
+        title: req.body.title,
+        galleryType: req.body.galleryType,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.gallery.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "gallery not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "gallery updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+
+  addConsultantService: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        shortDescription: req.body.shortDescription,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var consoletantService = new db.consultantService(data);
+      await consoletantService.save();
+      if (consoletantService) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          consoletantService
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", consoletantService);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getConsultantService: async (req, res) => {
+    try {
+      var obj = await db.consultantService.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateConsultantService: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.consultantServiceId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        shortDescription: req.body.shortDescription,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.consultantService.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "ConsultantService not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "ConsultantService updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  showNumberlogyResult: async (req, res) => {
+    try {
+      var userName = req.body.fullName.replace(/\s+/g, '');
+      var fullName = userName.toUpperCase();;
+      var numberValue = 0;
+      var numerologyResult = 0;
+      for (var i = 0; i < fullName.length; i++) {
+        var numerologyAlphabetFind = await db.numerologyAlphabet.findOne({ alphabetName: fullName[i] });
+        numerologyResult = Number(numberValue) + Number(numerologyAlphabetFind.value);
+        numberValue = numerologyResult;
+        //     if(categoryWithSubCategoryListData[i]._id==list.categoryId._id){
+        //       categoryWithSubCategoryListData.splice(i, 0); 
+
+      }
+      if (numerologyResult) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          numerologyResult
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", numerologyResult);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  vehicleNumerologyResult: async (req, res) => {
+    try {
+      var vehicleNumber = req.body.vehicleNo.replace(/\s+/g, '');
+      var vehicleNo = vehicleNumber.toUpperCase();;
+      var numberValue = 0;
+      var numerologyResult = 0;
+
+
+      for (let i = 0; i < vehicleNo.length; i++) {
+        const char = vehicleNo[i];
+        if (!isNaN(char)) {
+          console.log(`${char} is a number`);
+          var numerologyAlphabetFind = {
+            value: vehicleNo[i]
+          }
+        } else if (/[a-zA-Z]/.test(char)) {
+          var numerologyAlphabetFind = await db.numerologyAlphabet.findOne({ alphabetName: vehicleNo[i] });
+
+          console.log(`${char} is a character`);
+        } else {
+          console.log(`${char} is something else`);
+        }
+        numerologyResult = Number(numberValue) + Number(numerologyAlphabetFind.value);
+        numberValue = numerologyResult;
+
+
+      }
+
+
+      if (numerologyResult) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          numerologyResult
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", numerologyResult);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  addAboutOfGlory: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var aboutOfGlory = new db.aboutOfGlory(data);
+      await aboutOfGlory.save();
+      if (aboutOfGlory) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          aboutOfGlory
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", aboutOfGlory);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getAboutOfGlory: async (req, res) => {
+    try {
+      var obj = await db.aboutOfGlory.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateAboutOfGlory: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.aboutId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.aboutOfGlory.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "AboutOfGlory not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "AboutOfGlory updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addWorshipping: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var worshipping = new db.worshipping(data);
+      await worshipping.save();
+      if (worshipping) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          worshipping
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", worshipping);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getWorshipping: async (req, res) => {
+    try {
+      var obj = await db.worshipping.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateWorshipping: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.worshippingId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.worshipping.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "worshipping not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "worshipping updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addOneStopDestination: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        price: req.body.price,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var oneStopDestination = new db.oneStopDestination(data);
+      await oneStopDestination.save();
+      if (oneStopDestination) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          oneStopDestination
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", oneStopDestination);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getOneStopDestination: async (req, res) => {
+    try {
+      var obj = await db.oneStopDestination.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateOneStopDestination: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.oneStopDestinationId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        price: req.body.price,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.oneStopDestination.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "oneStopDestination not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "oneStopDestination updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addWebnair: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        date: req.body.date,
+        price: req.body.price,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var webnair = new db.webnair(data);
+      await webnair.save();
+      if (webnair) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          webnair
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", webnair);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getWebnair: async (req, res) => {
+    try {
+      var obj = await db.webnair.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateWebnair: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.webnairId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        date: req.body.date,
+        price: req.body.price,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.webnair.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "webnair not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "webnair updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addMeditatingThoughts: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        shortBio: req.body.shortBio,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var meditatingThoughts = new db.meditatingThoughts(data);
+      await meditatingThoughts.save();
+      if (meditatingThoughts) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          meditatingThoughts
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", meditatingThoughts);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getMeditatingThoughts: async (req, res) => {
+    try {
+      var obj = await db.meditatingThoughts.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateMeditatingThoughtsr: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.myMeditatingThoughtsId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        shortBio: req.body.shortBio,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.meditatingThoughts.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "MeditatingThoughts not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "MeditatingThoughts updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+
+  addSpirituality: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        spiritualityType: req.body.spiritualityType,
+        benefits: req.body.benefits,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var spirituality = new db.spirituality(data);
+      await spirituality.save();
+      if (spirituality) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          spirituality
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", spirituality);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getSpirituality: async (req, res) => {
+    try {
+      var obj = await db.spirituality.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateSpirituality: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.spiritualityId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        spiritualityType: req.body.spiritualityType,
+        uploadImages: filePath,
+        benefits: req.body.benefits,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.spirituality.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Spirituality not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Spirituality updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addVastuShastraEntry: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        vastuShastraEntryType: req.body.vastuShastraEntryType,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var vastuShastraEntry = new db.vastuShastraEntry(data);
+      await vastuShastraEntry.save();
+      if (vastuShastraEntry) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          vastuShastraEntry
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", vastuShastraEntry);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getVastuShastraEntry: async (req, res) => {
+    try {
+      var obj = await db.vastuShastraEntry.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateVastuShastraEntry: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.vastuShastraEntryId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        vastuShastraEntryType: req.body.vastuShastraEntryType,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.vastuShastraEntry.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "VastuShastraEntry not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "VastuShastraEntry updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addSummaryChartOfNumbers: async (req, res) => {
+    try {
+
+      var data = {
+        numberValue: req.body.numberValue,
+        planet: req.body.planet,
+        personality: req.body.personality,
+        finance: req.body.finance,
+        healthProblem: req.body.healthProblem,
+        importantYear: req.body.importantYear,
+        fortunateColours: req.body.fortunateColours,
+        fortunateDays: req.body.fortunateDays,
+        fortunateDirection: req.body.fortunateDirection,
+        description: req.body.description,
+
+      };
+      var summaryChartOfNumbers = new db.summaryChartOfNumbers(data);
+      await summaryChartOfNumbers.save();
+      if (summaryChartOfNumbers) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          summaryChartOfNumbers
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", summaryChartOfNumbers);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getSummaryChartOfNumbers: async (req, res) => {
+    try {
+      var obj = await db.summaryChartOfNumbers.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  editSummaryChartOfNumbers: async (req, res) => {
+    try {
+      const filter = { _id: req.body.numerologyResultId };
+      const update = {
+        numberValue: req.body.numberValue,
+        planet: req.body.planet,
+        personality: req.body.personality,
+        finance: req.body.finance,
+        healthProblem: req.body.healthProblem,
+        importantYear: req.body.importantYear,
+        fortunateColours: req.body.fortunateColours,
+        fortunateDays: req.body.fortunateDays,
+        fortunateDirection: req.body.fortunateDirection,
+        description: req.body.description,
+      };
+      var success = await db.summaryChartOfNumbers.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Summary Chart Of Numbers not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Summary Chart Of Numbers updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+
+
+
+  addSummaryChartOfMonths: async (req, res) => {
+    try {
+
+      var data = {
+        numberValue: req.body.numberValue,
+        personality: req.body.personality,
+        healthProblem: req.body.healthProblem,
+        marriagePartnerAndFriendsBornBetween: req.body.marriagePartnerAndFriendsBornBetween,
+        fortunateColours: req.body.fortunateColours,
+        fortunateDays: req.body.fortunateDays,
+        fortunateJewels: req.body.fortunateJewels,
+        description: req.body.description,
+
+      };
+      var summaryChartOfMonths = new db.summaryChartOfMonths(data);
+      await summaryChartOfMonths.save();
+      if (summaryChartOfMonths) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          summaryChartOfMonths
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", summaryChartOfMonths);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getSummaryChartOfMonths: async (req, res) => {
+    try {
+      var obj = await db.summaryChartOfMonths.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  editSummaryChartOfMonths: async (req, res) => {
+    try {
+      const filter = { _id: req.body.numerologyResultId };
+      const update = {
+        numberValue: req.body.numberValue,
+        personality: req.body.personality,
+        healthProblem: req.body.healthProblem,
+        marriagePartnerAndFriendsBornBetween: req.body.marriagePartnerAndFriendsBornBetween,
+        fortunateColours: req.body.fortunateColours,
+        fortunateDays: req.body.fortunateDays,
+        fortunateJewels: req.body.fortunateJewels,
+        description: req.body.description,
+      };
+      var success = await db.summaryChartOfMonths.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Summary Chart Of Numbers not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Summary Chart Of Numbers updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+
+
+  addPalmistrySign: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var palmistry = new db.palmistry(data);
+      await palmistry.save();
+      if (palmistry) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          palmistry
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", palmistry);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getPalmistrySign: async (req, res) => {
+    try {
+      var obj = await db.palmistry.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  updatePalmistrySign: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.palmistryId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.palmistry.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "gallery not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "gallery updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addHomePageSlider: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var homePageSlider = new db.homePageSlider(data);
+      await homePageSlider.save();
+      if (homePageSlider) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          homePageSlider
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", homePageSlider);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getHomePageSlider: async (req, res) => {
+    try {
+      var obj = await db.homePageSlider.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  updateHomePageSlider: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.homePageSliderId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.homePageSlider.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "HomePageSlider not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "HomePageSlider updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addAnnuallyPlanetaryEphemeris: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        year: req.body.year,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var annuallyPlanetaryEphemeris = new db.annuallyPlanetaryEphemeris(data);
+      await annuallyPlanetaryEphemeris.save();
+      if (annuallyPlanetaryEphemeris) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          annuallyPlanetaryEphemeris
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", annuallyPlanetaryEphemeris);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  getAnnuallyPlanetaryEphemeris: async (req, res) => {
+    try {
+      var obj = await db.annuallyPlanetaryEphemeris.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateAnnuallyPlanetaryEphemeris: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.annuallyPlanetaryEphemerisId };
+      const update = {
+        title: req.body.title,
+        year: req.body.year,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var success = await db.annuallyPlanetaryEphemeris.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "AnnuallyPlanetaryEphemeris not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addMyMottoMyCode: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+
+        myMotto: req.body.myMotto,
+        myCode: req.body.myCode,
+        designation: req.body.designation,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var myMottoMyCode = new db.myMottoMyCode(data);
+      await myMottoMyCode.save();
+      if (myMottoMyCode) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          myMottoMyCode
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", myMottoMyCode);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  getMyMottoMyCode: async (req, res) => {
+    try {
+      var obj = await db.myMottoMyCode.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateMyMottoMyCode: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.myMottoMyCodeId };
+      const update = {
+        myMotto: req.body.myMotto,
+        myCode: req.body.myCode,
+        designation: req.body.designation,
+        description: req.body.description,
+        uploadImages: filePath,
+        isActive: 1,
+      };
+      var success = await db.myMottoMyCode.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "MyMottoMyCode not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addAuspiciousHints: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+        title: req.body.title,
+        description: req.body.description,
+        shortBio: req.body.shortBio,
+        uploadImages: filePath,
+        isPublished: req.body.isPublished,
+      };
+      var auspiciousHints = new db.auspiciousHints(data);
+      await auspiciousHints.save();
+      if (auspiciousHints) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          auspiciousHints
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", auspiciousHints);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getAuspiciousHints: async (req, res) => {
+    try {
+      var obj = await db.auspiciousHints.find({});
+      if (obj != "") {
+        sendResponse.to_user(res, 200, null, "get successfully", obj);
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", null);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  updateAuspiciousHints: async (req, res) => {
+    try {
+      var profilePicture = [];
+      var imageArray = req.files;
+      var filePath;
+      var i = 0;
+      if (imageArray["profilePicture"]) {
+        imageArray["profilePicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            filePath = img["path"];
+            profilePicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      const filter = { _id: req.body.auspiciousHintsId };
+      const update = {
+        title: req.body.title,
+        description: req.body.description,
+        uploadImages: filePath,
+        shortBio: req.body.shortBio,
+        isPublished: req.body.isPublished,
+      };
+      var success = await db.auspiciousHints.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+      if (!success) {
+        sendResponse.to_user(
+          res,
+          404,
+          "DATA_NOT_FOUND",
+          "Auspicious Hints not found with this Id",
+          null
+        );
+      } else {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Auspicious Hints updated successfully ",
+          success
+        );
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, e, "Something went wrong");
+    }
+  },
+  addPalmistryResults: async (req, res) => {
+    try {
+      var leftHandPicture = [];
+      var imageArray = req.files;
+      var leftHandFilePath;
+      var i = 0;
+      if (imageArray["leftHandPicture"]) {
+        imageArray["leftHandPicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            leftHandFilePath = img["path"];
+            leftHandPicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var rightHandPicture = [];
+      var imageArray = req.files;
+      var rightHandFilePath;
+      var i = 0;
+      if (imageArray["rightHandPicture"]) {
+        imageArray["rightHandPicture"].forEach(async (img) => {
+          if (
+            img["mimetype"] == "image/jpeg" ||
+            img["mimetype"] == "image/png"
+          ) {
+            rightHandFilePath = img["path"];
+            rightHandPicture.push({
+              Image: img["path"],
+              filename: img["filename"],
+            });
+            i++;
+          } else {
+            sendResponse.to_user(
+              res,
+              400,
+              "File_type_Error",
+              "Please upload image file for image"
+            );
+          }
+        });
+      }
+      var data = {
+
+        userId: req.body.userId,
+        leftHandPicture: leftHandFilePath,
+        rightHandPicture: rightHandFilePath,
+      };
+      var palmistryResults = new db.palmistryResults(data);
+      await palmistryResults.save();
+      if (palmistryResults) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          palmistryResults
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", palmistryResults);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+
+  updatePalmistryResults: async (req, res) => {
+    try {
+      const filter = { _id: req.body.palmistryResultsId };
+      const update = {
+        leftHandResults: req.body.leftHandResults,
+        rightHandResults: req.body.rightHandResults,
+       
+      };
+      var palmistryResults = await db.palmistryResults.findByIdAndUpdate(filter, update, {
+        new: true,
+      });
+
+
+      if (palmistryResults) {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "Submitted",
+          palmistryResults
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", palmistryResults);
+      }
+    } catch (e) {
+      console.log(e);
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
+    }
+  },
+  getPalmistryResults: async (req, res) => {
+    try {
+
+      var obj = await db.palmistryResults.find({}).populate({
+        path: "userId",
+        select: [
+          "name",
+          // "emailId",
+          // "mobileNo",
+
+        ],
+      });
+
+
+      if (obj != "") {
+        sendResponse.to_user(
+          res,
+          200,
+          null,
+          "get successfully",
+          obj
+        );
+      } else {
+        sendResponse.to_user(res, 200, "NO_CONTENT", "No Data Avilable", obj);
+      }
+    } catch (e) {
+      sendResponse.to_user(res, 400, "Bad request", "Something went wrong");
     }
   },
 };

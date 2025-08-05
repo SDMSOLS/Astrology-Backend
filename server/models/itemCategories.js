@@ -24,7 +24,7 @@ var mongoose = require("mongoose"),
             timestamps: true
         }
     );
-itemCategories.plugin(mongoosePaginate);
+    itemCategories.plugin(mongoosePaginate);
 module.exports = mongoose.model("itemCategories", itemCategories, "itemCategories");
 
 

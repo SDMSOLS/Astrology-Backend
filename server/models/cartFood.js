@@ -12,11 +12,7 @@ var mongoose = require("mongoose"),
                 type: String,
                 default: null,
             },
-            variation: {
-                type: ObjectId,
-                default: null,
-                ref: "cartVariation",
-            },
+           
             image: {
                 type: String,
                 default: null,

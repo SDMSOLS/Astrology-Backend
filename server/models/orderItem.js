@@ -18,20 +18,12 @@ var mongoose = require("mongoose"),
                 default: null,
 
             },
-            discount: {///price
-                type: Number,
-                default: 0
-
-            },
             quantity: {///price
                 type: Number,
                 default: 0
 
             },
-            dicountedPrice: {
-                type: String,
-                default: null,
-            },
+      
             description: {
                 type: String,
                 default: null,
@@ -40,18 +32,7 @@ var mongoose = require("mongoose"),
                 type: String,
                 default: null,
             },
-            variation: [
-                {
-                    type: ObjectId,
-                    defualt: null,
-                    ref: "itemVariation",
-                },
-            ],
-            addons: {
-                type: ObjectId,
-                default: null,
-                ref: "orderAddon",
-            },
+          
             couponCode: {
                 type: String,
                 default: null,

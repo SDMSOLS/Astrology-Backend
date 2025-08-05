@@ -10,7 +10,7 @@ var mongoose = require("mongoose"),
                 type: String,
                 default: null,
             },
-           
+
             restaurant: [
                 {
                     type: ObjectId,
@@ -24,6 +24,22 @@ var mongoose = require("mongoose"),
                 default: null,
                 ref: "address",
             },
+            addressDetails: [
+                {
+                    address: {
+                        type: String,
+                        default: null,
+                    },
+                    latitude: {
+                        type: String,
+                        default: null,
+                    },
+                    longitude: {
+                        type: String,
+                        default: null,
+                    },
+                },
+            ],
             orderItem: [
                 {
                     type: ObjectId,
@@ -64,7 +80,7 @@ var mongoose = require("mongoose"),
             },
             couponCode: {
                 type: String,
-                default: null,  
+                default: null,
             },
             // status: {
             //     type: String,

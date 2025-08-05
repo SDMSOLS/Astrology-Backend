@@ -8,16 +8,11 @@ var mongoose = require("mongoose"),
                 type: String,
                 default: null,
             },
-            email: {
+            password: {
                 type: String,
                 default: null,
             },
-            role: {
-                type: ObjectId,
-                default: null,
-                ref: "userRole",
-            },
-            password: {
+            email: {
                 type: String,
                 default: null,
             },
@@ -25,18 +20,24 @@ var mongoose = require("mongoose"),
                 type: String,
                 default: null,
             },
+          
+            image: {
+                type: String,
+                default: null,
+            },
+          
             isActive: {
                 type: Boolean,
-                default: false
+                default: false,
             },
-            isOrderNotification: {
-                type: Boolean,
-                default: false
+            country: {},
+            state: {},
+            city: {},
+            presentAddress: {
+                type: String,
+                default: null,
             },
-            isOfferNotification: {
-                type: Boolean,
-                default: false
-            },
+
             address: [
                 {
                     type: ObjectId,
@@ -44,18 +45,10 @@ var mongoose = require("mongoose"),
                     ref: "address",
                 },
             ],
-            notificationToken: {
-                type: String,
-                default: null,
-            },
-            rewardPointsCredit: {
-                type: Number,
-                default: 0
-            },
-            favorites: {
+            role: {
                 type: ObjectId,
                 default: null,
-                ref: "restaurant",
+                ref: "userRole",
             },
             otpExpireTime: {
                 type: String,
@@ -69,6 +62,14 @@ var mongoose = require("mongoose"),
                 type: Boolean,
                 default: false,
             },
+            registrationPaymentStatus: {
+                type: Number, //0 for inactive 1 for active
+                default: 0,
+              },
+            status: {
+                type: Number,
+                default: 0, 
+              }
         },
         {
             timestamps: true
@@ -76,5 +77,3 @@ var mongoose = require("mongoose"),
     );
 user.plugin(mongoosePaginate);
 module.exports = mongoose.model("user", user, "user");
-
-

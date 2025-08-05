@@ -4,11 +4,6 @@ var mongoose = require("mongoose"),
   ObjectId = Schema.ObjectId,
   item = new Schema(
     {
-      restaurantId: {
-        type: ObjectId,
-        default: null,
-        ref: "restaurant",
-      },
       title: {
         type: String,
         default: null,
@@ -21,36 +16,7 @@ var mongoose = require("mongoose"),
         type: Number,
         default: 0,
       },
-      discountPercentage: {
-        type: Number,
-        default: 0,
-      },
-      priceAfterDiscount: {
-        type: String,
-        default: null,
-      },
-      preparationTime: {
-        type: Number,
-        default: 0,
-      },
-      typeOfFood: {
-        type: String,
-        default: null,
-      },
-      variation: [
-        {
-          type: ObjectId,
-          defualt: null,
-          ref: "variation",
-        },
-      ],
-      addOn: [
-        {
-          type: ObjectId,
-          defualt: null,
-          ref: "orderOption",
-        },
-      ],
+      
       image: {
         type: String,
         default: null,
@@ -71,10 +37,7 @@ var mongoose = require("mongoose"),
         type: Number,
         default: 0, // 0 for inactive 1 for pending 2 for active
       },
-      thaliFood: {
-        type: Boolean,
-        default: false
-      }
+     
     },
     {
       timestamps: true

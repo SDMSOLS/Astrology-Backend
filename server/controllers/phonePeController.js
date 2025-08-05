@@ -30,11 +30,11 @@ module.exports = {
                 "merchantTransactionId": "OD" + Date.now(),
                 "merchantUserId": "Cust_345621",
                 "amount": req.body.amount,//20000,
-                "redirectUrl": "https://twamashrita.com/phonePe/MessageInfo",
-                // "redirectUrl": "http://localhost:4200/phonePe/MessageInfo",
+                // "redirectUrl": "https://twamashrita.com/phonePe/MessageInfo",
+                "redirectUrl": "http://localhost:4200/phonePe/MessageInfo",
                 "redirectMode": "GET",
-                "callbackUrl": "https://twamashrita.com/api/user/callback",
-                // "callbackUrl": "http://localhost:8094/user/callback",
+                // "callbackUrl": "https://twamashrita.com/api/user/callback",
+                "callbackUrl": "http://localhost:8094/user/callback",
                 "mobileNumber": "9437231714",
                 "paymentInstrument": {
                     "type": "PAY_PAGE"
@@ -79,7 +79,7 @@ module.exports = {
             sendResponse.to_user(res, 400, error, error.message);
         }
     },
-    acceptBulkPaymentAxios: async (req, res) => {
+    acceptMemberShipPaymentAxios: async (req, res) => {
         try {
 
             var payload = {
